@@ -81,10 +81,24 @@ hora, a conversão aproximada do índice para µg/m³ pode sair.
 - **Previsão:** regra da Agência Europeia do Ambiente. Cada estação corrige o CAMS na mesma hora do dia, com ao menos 3 dos 4 dias anteriores. Vale por 48 horas.
 - **Dado mínimo:** 2/3 das horas na média de 24 horas e 3/4 na de 8 horas (guia técnico do MMA, 2026).
 - **O que fazer:** Nota Técnica nº 103/2026 do Ministério da Saúde.
-- **Regiões sem estação:** média das estações com leitura. O erro está medido em `docs/dados/validacao.json`.
+- **Regiões sem estação:** média das estações com leitura.
 - **Sinal de fumaça:** índice de aerossol (340 e 380 nm) do Sentinel-5P, média na caixa de 29,6° a 30,5° S e 50,7° a 51,7° O. Nos dias com duas passagens vale a menor, porque na borda da faixa o índice sobe cerca de 2 pontos sem fumaça. Abaixo de 1, sem sinal. De 1 a 2, fraco. A partir de 2, claro. Em 2024 o pico foi 4,8, em 11/09. Em 120 dias de agosto a dezembro de 2026 nenhum dia passou de 2.
+- **Fumaça prevista:** partículas em toda a coluna de ar pelo CAMS (profundidade óptica), na média do dia. O painel avisa a partir de 0,5.
 - **Queimadas:** cada quadrado de 5 km com fogo conta uma vez por dia. Um ponto que aparece em 5 ou mais dias do mês é tratado como indústria e sai da conta perto de Porto Alegre.
 - **Calor e ar juntos:** calor nível 3 ou mais e ar fora da faixa Boa. É uma sugestão, a equipe define.
+
+## O que os testes mostraram
+
+O `atualizar_mapa_anual.py` refaz estes testes todo mês e grava em `docs/dados/validacao.json`. Estes
+são os números do ano até 21/12/2026.
+
+| Pergunta | Resultado |
+| --- | --- |
+| A média das outras estações acerta uma região sem estação? | Erra 3,6 pontos do índice e acerta a faixa em 97,5% das horas. Quando o ar piora em um lugar só, percebe em 16% das horas |
+| O mapa de satélite melhora essa conta? | Não. No MP2,5 a média simples erra 1,18 µg/m³ e a corrigida pelo satélite erra 1,23. Dar mais peso à estação mais perto erra 1,12, quase o mesmo |
+| A correção da previsão funciona? | Sim. No dia seguinte, o erro do ozônio cai de 28,2 para 8,8 µg/m³ e o do MP2,5 cai de 4,4 para 2,8 |
+| O aviso de fumaça prevista dispara à toa? | Não. No último ano nenhum dia chegou a 0,5 (o maior foi 0,42). Entre 15/08 e 30/09/2024 foram 28 dias de 47 |
+| Satélite e estações compactas concordam no MP2,5? | Não. O satélite dá 12,4 µg/m³ (média de 2022 a 2024) e as compactas mediram 5,7 no último ano. Vale confirmar com a comparação lado a lado |
 
 ## Rodar no computador
 

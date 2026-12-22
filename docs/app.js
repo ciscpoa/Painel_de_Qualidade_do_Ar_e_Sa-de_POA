@@ -506,7 +506,8 @@ function montaFumaca() {
     dica: i => [el("div", { class: "t" }, `${semana(F[i].d)}, ${ddmm(F[i].d)}`), F[i].v == null ? el("div", {}, "sem passagem com dado") : el("div", {}, el("strong", {}, nf(F[i].v, 1)), `, ${TIPO_FUMACA[nivelFumaca(F[i].v)]}`), F[i].h && el("div", {}, `às ${horaMin("0000-00-00T" + F[i].h)}`)] });
   montaFogo();
 }
-/* A profundidade óptica do CAMS diz quanta partícula há na coluna de ar. Acima de 0,5 já é bastante para Porto Alegre. */
+/* A profundidade óptica do CAMS diz quanta partícula há na coluna de ar. No ano até 21/12/2026 nenhum dia chegou a 0,5,
+   e na fumaça de agosto e setembro de 2024 foram 28 dias (validacao.json, "aod"). */
 function previsaoFumaca() {
   const s = previsao; if (!s || !s.aod || !validos(s.aod).length) return null;
   const l = [1, 2, 3].map(n => { const d = somaDias(s.base, n), v = validos(s.hora.flatMap((t, i) => t.startsWith(d) ? [s.aod[i]] : [])); return { d, v: v.length >= 12 ? media(v) : null }; }).filter(x => x.v != null); if (l.length < 2) return null;
@@ -554,10 +555,12 @@ function montaSatExtra() {
     lado.append(el("h3", {}, `Partículas finas ${dif > 5 ? "subiram" : dif < -5 ? "caíram" : "ficaram estáveis"} desde ${a[0]}`),
       el("p", {}, `A média da cidade passou de ${nf(ini, 1)} µg/m³ entre ${a[0]} e ${a[4]} para ${nf(fim, 1)} entre ${a[k - 4]} e ${a[k]}. A Organização Mundial da Saúde recomenda até 5.`), el("p", { class: "ajuda" }, "MP2,5 por ano, em µg/m³, SatPM"), el("div", { class: "graf-area", id: "g-longo" }));
   }
-  const P = (V.pontos || []).filter(e => e.sat != null && e.med != null && estDe(e.id)), f = V.fundo;
+  const P = (V.pontos || []).filter(e => e.sat != null && e.med != null && estDe(e.id)), comp = P.filter(e => estDe(e.id).tipo === "compacta"), f = V.fundo;
   if (f || (GESTORES && P.length)) x.push(el("div", {}, el("h3", {}, "Satélite e estações, lado a lado"),
-    f && el("p", {}, `Escondemos uma estação por vez, por um ano, e tentamos adivinhar o MP2,5 dela pelas outras. A média simples errou ${nf(f.media, 1)} µg/m³ e a média corrigida pelo mapa de satélite errou ${nf(f.fundo, 1)}. ${f.fundo < f.media - .1 ? "O mapa ajuda." : "O mapa não melhora a conta, então as regiões sem estação seguem com a média simples."}`),
-    GESTORES && P.length > 0 && el("div", { class: "rolagem" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "MP2,5 em µg/m³"), el("th", { class: "n" }, "Satélite"), el("th", { class: "n" }, "Estação, um ano"))), el("tbody", {}, P.map(e => el("tr", {}, el("td", {}, estDe(e.id).nome), el("td", { class: "n" }, nf(e.sat, 1)), el("td", { class: "n" }, nf(e.med, 1)))))))));
+    f && el("p", {}, `Escondemos uma estação por vez, por um ano, e tentamos adivinhar o MP2,5 dela pelas outras. ${nf(f.media, 1) === nf(f.fundo, 1) ? `A média simples e a média corrigida pelo mapa de satélite erraram o mesmo tanto, ${nf(f.media, 1)} µg/m³.` : `A média simples errou ${nf(f.media, 1)} µg/m³ e a média corrigida pelo mapa de satélite errou ${nf(f.fundo, 1)}.`} ${f.fundo < f.media - .1 ? "O mapa ajuda." : "O mapa não melhora a conta, então as regiões sem estação seguem com a média simples."}`),
+    GESTORES && comp.length > 2 && el("p", {}, `Nas compactas, o satélite dá ${nf(media(comp.map(e => e.sat)), 1)} µg/m³ em média e as estações mediram ${nf(media(comp.map(e => e.med)), 1)} no último ano. Os anos comparados não são os mesmos, mas a diferença é mais um motivo para comparar as compactas lado a lado com a de referência.`)));
+  if (GESTORES && P.length) x.push(el("div", { class: "rolagem" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "MP2,5 em µg/m³"), el("th", { class: "n" }, `Satélite, ${SAT && SAT.pm25 ? SAT.pm25.rotulo : "longo prazo"}`), el("th", { class: "n" }, "Estação, último ano"))),
+    el("tbody", {}, P.map(e => el("tr", {}, el("td", {}, estDe(e.id).nome), el("td", { class: "n" }, nf(e.sat, 1)), el("td", { class: "n" }, nf(e.med, 1))))))));
   $("#sat-extra").replaceChildren(...x);
   if (S && S.v.length > 5) serie("#g-longo", { v: S.v, min: 0, marca: S.v.length - 1, rotulo: nf(S.v[S.v.length - 1], 1), refs: [{ v: 5, t: "OMS recomenda até 5" }], eixo: S.anos.flatMap((q, i) => q % 5 === 0 || i === S.anos.length - 1 ? [[i, String(q)]] : []), desc: "MP2,5 médio por ano em Porto Alegre, pelo SatPM.", dica: i => [el("div", { class: "t" }, String(S.anos[i])), el("div", {}, el("strong", {}, `${nf(S.v[i], 1)} µg/m³`))] });
 }
@@ -724,7 +727,7 @@ async function recarrega(forca) {
     else recebeAr(bom(a));
     if (AR.calor && !calor.dias.length) calor = AR.calor; if (AR.calorReg && !calorReg.quando) calorReg = AR.calorReg;
     if (AR.cams && (!brutoAr || (AR.cams.buscado_em || "") > (brutoAr.buscado_em || ""))) brutoAr = AR.cams;
-    $("#falha").hidden = true; calculaPrevisao(); if (!$("#sel-est").options.length) preparaCampos(); desenha(); $("#guardar").hidden = false; carregadoEm = Date.now();
+    $("#falha").hidden = true; document.body.classList.remove("vazio"); calculaPrevisao(); if (!$("#sel-est").options.length) preparaCampos(); desenha(); $("#guardar").hidden = false; carregadoEm = Date.now();
     /* Calor sempre do painel do CISC, na hora. A previsão do ar só se a guardada estiver velha. */
     const velha = !brutoAr || !brutoAr.buscado_em || horasEntre(brutoAr.buscado_em, agoraISO()) > HORAS_CAMS || !previsao || forca === true;
     const [c, r, p] = await Promise.allSettled([busca(URL_CALOR, 9000).then(lerCalor), busca(URL_REG, 12000).then(lerReg), velha ? busca(URL_AR, 9000).then(lerAr) : null]);
@@ -737,7 +740,7 @@ async function recarrega(forca) {
 }
 function iniciaCopia() {
   MAPA = CONGELADO.mapa; ANO = CONGELADO.ano; SAT = CONGELADO.sat; DIARIO = CONGELADO.diario; VALID = CONGELADO.valid; calor = CONGELADO.calor; calorReg = CONGELADO.calorReg; brutoAr = CONGELADO.previsao;
-  recebeAr(CONGELADO.ar); calculaPrevisao(); preparaCampos(); desenha();
+  document.body.classList.remove("vazio"); recebeAr(CONGELADO.ar); calculaPrevisao(); preparaCampos(); desenha();
 }
 
 $("#sel-ano").addEventListener("change", ev => { anoEst = ev.target.value; montaAno(); });

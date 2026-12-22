@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="estilo.css">
 </head>
-<body>
+<body class="vazio">
 <header class="cabecalho">
   <div class="largura">
     <img class="marca" src="img/cisc-marca.png" width="285" height="289" alt="CISC">
@@ -175,11 +175,12 @@
       <tr><td>O que fazer</td><td>Orientação por faixa para a população, os grupos sensíveis e a rede</td><td>Ministério da Saúde, <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Nota Técnica nº 103/2026</a></td></tr>
       <tr><td>Calor</td><td>Níveis do Protocolo de Calor para os dias e UTCI por região para agora</td><td><a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/" target="_blank" rel="noopener noreferrer">Painel de Sensação Térmica</a> do CISC</td></tr>
       <tr><td>Índice conferido</td><td>Usa só as leituras que passaram na checagem com o resto da rede. Um sensor parado em zero sai sozinho</td><td>Escolha deste painel</td></tr>
-      <tr><td>Regiões sem estação</td><td>Recebem a média das estações. A interpolação por distância foi testada e errou o mesmo tanto</td><td>Escolha deste painel, testada com um ano de leituras</td></tr>
+      <tr><td>Regiões sem estação</td><td>Recebem a média das estações. A média com peso pela distância e a corrigida pelo satélite foram testadas e erraram quase o mesmo tanto</td><td>Escolha deste painel, testada com um ano de leituras</td></tr>
       <tr><td>Índice do dia</td><td>O maior índice hora a hora, na estação com o ar pior. Hora já medida vale mais que a prevista</td><td>Escolha deste painel</td></tr>
       <tr><td>Calor e ar juntos</td><td>Calor nível 3 ou mais e ar fora da faixa Boa</td><td>Sugestão deste painel, a equipe define</td></tr>
       <tr><td>Tendência</td><td>Compara o dia com hoje no próprio CAMS. Sobe ou cai quando muda mais de 20%</td><td>Escolha deste painel</td></tr>
       <tr><td>Sinal de fumaça</td><td>Índice de aerossol do Sentinel-5P, média sobre a cidade e o entorno. Abaixo de 1, sem sinal. De 1 a 2, sinal fraco. A partir de 2, sinal claro</td><td>Escolha deste painel, conferida com a fumaça de agosto e setembro de 2024 e com 120 dias de 2026</td></tr>
+      <tr><td>Previsão de fumaça</td><td>Partículas em toda a coluna de ar pelo CAMS (profundidade óptica), na média do dia. A partir de 0,5 o painel avisa</td><td>Escolha deste painel. No último ano nenhum dia chegou a 0,5. Na fumaça de agosto e setembro de 2024 foram 28 dias</td></tr>
       </tbody></table></div></div></details>
     <details><summary>Limites de cada poluente por faixa</summary><div class="corpo"><div class="rolagem" id="tab-faixas"></div>
       <p class="obs">Concentrações em µg/m³, com CO em ppm. O índice da estação é o maior entre os poluentes, não a média deles.</p></div></details>
