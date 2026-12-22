@@ -30,6 +30,11 @@ def _simples(t: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", (t or "").strip().lower()) if unicodedata.category(c) != "Mn")
 
 
+def _nome(t: str | None) -> str:
+    """CAXIAS DO SUL vira Caxias do Sul."""
+    return " ".join(p if p in ("da", "das", "de", "do", "dos", "e") else p.capitalize() for p in (t or "").lower().split())
+
+
 def distancia(lat: float, lon: float) -> float:
     dy, dx = (lat - CENTRO[0]) * 110.9, (lon - CENTRO[1]) * 111.3 * math.cos(math.radians(CENTRO[0]))
     return math.hypot(dx, dy)
@@ -56,7 +61,7 @@ def interpreta(texto: str) -> dict:
                 rs.add(q)
         km = distancia(lat, lon)
         if km <= RAIO_KM:
-            p = perto.setdefault(q, {"lat": round(lat, 3), "lon": round(lon, 3), "municipio": (x.get(nomes.get("municipio", "")) or "").strip().title(), "km": round(km), "deteccoes": 0, "ultima_gmt": ""})
+            p = perto.setdefault(q, {"lat": round(lat, 3), "lon": round(lon, 3), "municipio": _nome(x.get(nomes.get("municipio", ""))), "km": round(km), "deteccoes": 0, "ultima_gmt": ""})
             p["deteccoes"] += 1
             p["ultima_gmt"] = max(p["ultima_gmt"], (x.get(nomes.get("data_hora_gmt", "")) or "")[:16])
     return {"rs": len(rs), "brasil": len(brasil), "america_sul": len(america), "perto": sorted(perto.values(), key=lambda p: p["km"])}
