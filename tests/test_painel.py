@@ -105,3 +105,10 @@ def test_mapa_do_sentinela_na_ordem_certa():
     sentinela = pytest.importorskip("ar.sentinela", exc_type=ImportError)
     lat, lon = sentinela.grade_no2()
     assert np.all(np.diff(lat) > 0) and np.all(np.diff(lon) > 0) and lat[0] > -30.31 and lon[-1] < -50.99
+
+
+def test_media_de_30_dias_no_comeco_de_marco():
+    # Em 1º de março a janela começa em janeiro. Fevereiro não pode ficar de fora.
+    from atualizar_satelite import dias_da_media
+    dias = dias_da_media(dt.date(2027, 3, 1))
+    assert {d[:7] for d in dias} == {"2027-01", "2027-02", "2027-03"} and dias[-1] == "2027-01-31"

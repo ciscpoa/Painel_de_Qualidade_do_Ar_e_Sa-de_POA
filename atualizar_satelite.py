@@ -104,14 +104,19 @@ def atualiza_queimadas(agora: datetime) -> bool:
     return bool(r)
 
 
+def dias_da_media(hoje: date) -> list[str]:
+    """Os últimos 30 dias, do mais novo ao mais antigo. No começo de março eles passam por três meses."""
+    return [(hoje - timedelta(days=i)).isoformat() for i in range(JANELA)]
+
+
 def media_no2(agora: datetime) -> dict | None:
     """Média das passagens dos últimos 30 dias, na grade e por região."""
     import numpy as np
     from ar.mapa import Mapa
     from ar.sentinela import CAIXA_NO2, PASSO_NO2, grade_no2
 
-    ini = (agora.date() - timedelta(days=JANELA)).isoformat()
-    linhas = [l for mes in sorted({ini[:7], agora.strftime("%Y-%m")}) for l in _le_no2(mes) if l[0] > ini]
+    dias = dias_da_media(agora.date())
+    linhas = [l for mes in sorted({d[:7] for d in dias}) for l in _le_no2(mes) if l[0] >= dias[-1]]
     glat, glon = grade_no2()
     grades = [np.array([np.nan if v == "-" else float(v) for v in l[1].split(" ")]) for l in linhas]
     grades = [g.reshape(len(glat), len(glon)) for g in grades if g.size == len(glat) * len(glon)]
