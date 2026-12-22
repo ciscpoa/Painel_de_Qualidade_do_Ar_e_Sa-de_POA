@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qualidade do Ar e Saúde em Porto Alegre</title>
+<meta name="description" content="Índice de qualidade do ar por estação, previsão para 48 horas, calor, fumaça vista por satélite e o que fazer em cada faixa. CISC, Porto Alegre.">
+<!-- Enquanto o painel estiver em teste, os buscadores não o mostram. Para liberar, apague a linha abaixo. -->
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="cabecalho">
+  <div class="largura">
+    <img class="marca" src="img/cisc-marca.png" width="285" height="289" alt="CISC">
+    <div class="titulos">
+      <p>CISC, Centro de Informação em Saúde e Clima</p>
+      <h1>Painel de Qualidade do Ar e Saúde de Porto Alegre</h1>
+      <p>Ar e calor por região, previsão para 48 horas e o que fazer em cada faixa</p>
+    </div>
+    <div class="acoes">
+      <button class="btn" id="guardar" type="button" hidden title="Baixa um arquivo com os dados deste momento, para abrir sem internet">Guardar cópia</button>
+      <button class="btn" id="tema" type="button">Tema escuro</button>
+    </div>
+  </div>
+</header>
+<div class="prototipo" role="note"><p class="largura"><strong id="faixa-fase">Painel em fase de teste, com dados preliminares.</strong> <span id="faixa-topo"></span></p></div>
+<nav class="atalhos" aria-label="Seções do painel"><div class="largura">
+  <a href="#agora">Agora</a><a href="#dias">Próximos dias</a><a href="#cuidados">O que fazer</a><a href="#satelite" id="nav-sat" hidden>Satélite</a><a href="#ano">Último ano</a><a href="#confianca">Confiança nos dados</a><a href="#passos" data-gestores hidden>Próximos passos</a><a href="#dados">Sobre os dados</a>
+</div></nav>
+
+<main class="largura" id="principal">
+  <div class="falha painel" id="falha" role="alert" hidden></div>
+  <noscript><div class="falha painel"><p>Este painel precisa do JavaScript ligado no navegador.</p></div></noscript>
+
+  <section class="agora" id="agora" aria-label="Situação agora">
+    <div class="manchete">
+      <h2 id="manchete">Carregando as leituras</h2>
+      <p id="manchete-apoio"></p>
+      <p id="manchete-sat" hidden></p>
+      <p class="fonte" id="manchete-fonte"></p>
+    </div>
+    <div class="estacoes painel">
+      <div class="lado"><div><h3>Índice de qualidade do ar (IQAr) por estação</h3>
+        <p class="ajuda" id="lista-ajuda"></p></div>
+        <div class="seg p" id="seg-modo" role="group" aria-label="Qual índice mostrar"><button type="button" data-modo="conf" aria-pressed="true">Conferido</button><button type="button" data-modo="pub" aria-pressed="false">Publicado</button></div></div>
+      <div class="linha regua-topo" aria-hidden="true"><span></span><div class="faixas" id="faixas-topo"></div><b>Poluente</b></div>
+      <ul class="lista" id="lista"></ul>
+      <div class="detalhe" id="detalhe" aria-live="polite"></div>
+    </div>
+    <figure class="mapa painel">
+      <div class="lado mapa-topo"><div><h3 id="mapa-titulo"></h3><p class="ajuda" id="mapa-ajuda"></p></div>
+        <div class="seg p" id="seg-mapa" role="group" aria-label="O que o mapa mostra"><button type="button" data-mapa="ar" aria-pressed="true">Ar</button><button type="button" data-mapa="calor" aria-pressed="false">Calor</button></div></div>
+      <div class="mapa-caixa" id="mapa"></div>
+      <figcaption><div class="leg" id="mapa-leg"></div></figcaption>
+      <div class="cartao" id="cartao" aria-live="polite"></div>
+    </figure>
+  </section>
+  <details class="painel abre"><summary>Ver as 17 regiões em tabela</summary><div class="corpo"><div class="rolagem" id="tab-regioes"></div></div></details>
+
+  <section id="dias" aria-labelledby="t-dias">
+    <div class="cab-secao"><h2 id="t-dias">Próximos 5 dias, ar e calor lado a lado</h2>
+      <p>O ar tem índice só hoje e amanhã, porque a regra europeia de previsão vale para 48 horas. O número é o maior do dia, na estação com o ar pior. Depois aparece a tendência.</p></div>
+    <div class="estado" id="estado" role="status"><p>Buscando a previsão do ar.</p></div>
+    <ol class="dias" id="grade-dias"></ol>
+    <div class="juntos" id="juntos" hidden></div>
+    <details class="painel abre" id="caixa-graf" hidden><summary>Ver a previsão hora a hora, por estação</summary>
+      <figure class="grafico">
+        <div class="graf-topo">
+          <div><h3 id="graf-titulo"></h3><p class="ajuda" id="graf-ajuda"></p></div>
+          <div class="graf-ctrl"><label class="vh" for="sel-est">Estação do gráfico</label><select id="sel-est"></select>
+            <div class="seg" id="seg-pol" role="group" aria-label="Poluente do gráfico"></div></div>
+        </div>
+        <div class="legenda" id="graf-legenda"></div>
+        <div class="graf-area" id="graf"></div>
+        <div class="rolagem alta" id="graf-tabela" hidden tabindex="0" aria-label="Tabela da previsão hora a hora"></div>
+        <div class="graf-rodape"><p id="graf-nota"></p><button class="btn-tabela" id="btn-tabela" type="button" aria-pressed="false">Ver em tabela</button></div>
+      </figure></details>
+  </section>
+
+  <section id="cuidados" aria-labelledby="t-cuid">
+    <div class="cab-secao"><h2 id="t-cuid">O que fazer em cada faixa</h2>
+      <p id="cuid-agora"></p></div>
+    <div class="regua" id="regua" role="group" aria-label="Escolha a faixa do índice"></div>
+    <div class="cuid-topo" aria-live="polite"><h3 id="cuid-nome"></h3><p id="cuid-faixa"></p></div>
+    <div class="colunas" id="colunas"></div>
+    <p class="urgencia"><strong>Falta de ar intensa ou dor no peito</strong> pedem atendimento de urgência em qualquer faixa do índice. SAMU 192.</p>
+    <p class="obs">Máscara PFF2 ou N95 só ajuda se estiver bem ajustada ao rosto, não protege contra gases e não serve para ficar mais tempo em lugar poluído. Quem tem doença do coração ou do pulmão precisa de avaliação antes de usar.</p>
+    <p class="obs">Resumo da <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Nota Técnica nº 103/2026 do Ministério da Saúde</a>, que toma como base o MP2,5 na média de 24 horas.</p>
+  </section>
+
+  <section id="satelite" aria-labelledby="t-sat" hidden>
+    <div class="cab-secao"><h2 id="t-sat">O que o satélite mostra</h2>
+      <p>O satélite vê a cidade inteira, também onde não há estação. Ele ajuda a perceber fumaça que vem de longe e a saber onde o ar costuma ser pior.</p></div>
+    <div class="fumaca painel" id="fumaca" hidden>
+      <div class="fum-texto"><h3 id="fum-titulo"></h3><p id="fum-apoio"></p><p id="fum-previsao"></p>
+        <h4 id="fogo-titulo" hidden>Queimadas detectadas pelo INPE</h4><dl class="fogo" id="fogo"></dl><p class="ajuda" id="fogo-nota"></p></div>
+      <div class="fum-graf">
+        <p class="ajuda" id="g-fum-t">Sinal de fumaça sobre a cidade, por dia</p><div class="graf-area" id="g-fum"></div>
+        <div id="caixa-fogo" hidden><p class="ajuda" id="g-fogo-t">Áreas com fogo no Rio Grande do Sul, por dia</p><div class="graf-area" id="g-fogo"></div></div>
+      </div>
+    </div>
+    <div class="sat" id="sat-mapas" hidden>
+      <figure class="painel"><div class="lado mapa-topo"><div><h3 id="sat-rot"></h3><p class="ajuda" id="sat-ajuda"></p></div>
+        <div class="seg p" id="seg-sat" role="group" aria-label="O que o mapa de satélite mostra"><button type="button" data-sat="mp25" aria-pressed="true">MP2,5</button><button type="button" data-sat="no2" aria-pressed="false">NO₂</button></div></div>
+        <div class="mapa-caixa" id="sat-mapa"></div><div class="rampa" id="sat-rampa"></div></figure>
+      <div><h3 id="sat-reg-t"></h3><p class="ajuda" id="sat-reg-a"></p><ul class="dists" id="sat-reg"></ul><div class="sat-longo" id="sat-longo"></div></div>
+    </div>
+    <div class="sat2" id="sat-extra"></div>
+  </section>
+
+  <section id="ano" aria-labelledby="t-ano">
+    <div class="cab-secao"><h2 id="t-ano">Último ano</h2>
+      <p id="ano-apoio"></p></div>
+    <div class="ano painel">
+      <div class="graf-ctrl"><label class="vh" for="sel-ano">Estação do calendário</label><select id="sel-ano"></select></div>
+      <div class="cal" id="cal-pub" data-gestores hidden></div>
+      <div class="cal" id="cal-conf"></div>
+      <div class="leg-cal" id="leg-cal"></div>
+      <div class="sobra" id="sobra"></div>
+    </div>
+  </section>
+
+  <section id="confianca" aria-labelledby="t-conf">
+    <div class="cab-secao"><h2 id="t-conf">Quanto dá para confiar</h2>
+      <p id="conf-apoio"></p></div>
+    <div class="rolagem painel" id="verif-tab"></div>
+    <div class="verifs" data-gestores hidden>
+      <article class="verif-c painel"><h3>SO₂ das cinco estações compactas</h3>
+        <p>Subiu nas cinco na mesma semana, a partir de 17/03/2026, e a estação de referência não acompanhou. Todas as 6.795 horas em faixa Ruim ou pior das compactas, no ano até 22/12/2026, vieram dele.</p>
+        <p class="ajuda">Índice de SO₂, média por semana</p><div class="graf-area" id="g-so2"></div></article>
+      <article class="verif-c painel"><h3>MP2,5 da Unidade Móvel</h3>
+        <p>Triplicou entre 10 e 24/02/2026 e as compactas não acompanharam. Desde então, em 23% das horas ele passou do MP10 da mesma estação. Isso não existe, porque o MP10 já inclui o MP2,5.</p>
+        <p class="ajuda">MP2,5 em µg/m³, média por semana</p><div class="graf-area" id="g-mp25"></div></article>
+    </div>
+    <p class="conf-nota" data-gestores hidden>A Unidade Móvel é a estação de referência da rede. Só a comparação das compactas lado a lado com ela diz qual leitura está certa.</p>
+    <div class="estim">
+      <div><h3>Onde não há estação, o valor é estimado</h3>
+        <p id="estim-1"></p><p id="estim-2"></p><p id="estim-3"></p><p id="estim-4" hidden></p></div>
+      <div><h3>Regiões mais longe de uma estação de ar</h3>
+        <p class="ajuda">Distância média até a estação mais próxima, nas regiões sem estação</p><ul class="dists" id="dists"></ul></div>
+    </div>
+  </section>
+
+  <section id="passos" aria-labelledby="t-passos" data-gestores hidden>
+    <div class="cab-secao"><h2 id="t-passos">Próximos passos</h2>
+      <p>O painel já está no ar e se atualiza sozinho. Estas são as decisões que faltam para divulgar com segurança.</p></div>
+    <ol class="passos">
+      <li><b>Verificar os sensores</b><span>SMAMUS e empresa que opera a rede</span><span>Evita alerta errado no próximo inverno. O ideal é deixar cada compacta ao lado da de referência por algumas semanas.</span></li>
+      <li><b>Receber a API da SMAMUS</b><span>SMAMUS</span><span>Hoje só o índice é público. Com a concentração de cada hora, a previsão fica mais precisa.</span></li>
+      <li><b>Aprovar os cuidados e o critério de calor com ar</b><span>Vigilância em Saúde</span><span>Dá respaldo para a orientação que vai para a população e para a rede.</span></li>
+      <li><b>Escolher onde medir fora das seis regiões</b><span>SMAMUS e Saúde</span><span>O Extremo Sul e o Sul são as regiões mais longe de uma estação. A Unidade Móvel pode fazer campanhas nesses pontos.</span></li>
+    </ol>
+  </section>
+
+  <section id="dados" aria-labelledby="t-dados">
+    <div class="cab-secao"><h2 id="t-dados">Sobre os dados</h2></div>
+    <details><summary>De onde vem cada informação</summary><div class="corpo"><div class="rolagem"><table class="fontes">
+      <thead><tr><th>Informação</th><th>Fonte</th><th>Atualização</th></tr></thead><tbody>
+      <tr><td>Estações de ar</td><td>Rede da SMAMUS, pela API da Helper. As horas que faltam são completadas com a <a href="https://qualidadedoarpoa.com/poluentesMonitorados.php" target="_blank" rel="noopener noreferrer">consulta pública da SMAMUS</a>. Os valores são o índice de cada poluente. A concentração foi calculada a partir dele e é aproximada</td><td id="font-est"></td></tr>
+      <tr><td>Previsão do ar</td><td>Modelo CAMS global, do Copernicus, via <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0), com grade de cerca de 45 km</td><td id="font-cams"></td></tr>
+      <tr><td>Calor por dia e por região</td><td><a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/" target="_blank" rel="noopener noreferrer">Painel de Sensação Térmica</a> do CISC</td><td id="font-calor"></td></tr>
+      <tr><td>Sinal de fumaça e NO₂</td><td>Satélite Sentinel-5P, do programa Copernicus, pelo <a href="https://registry.opendata.aws/sentinel5p/" target="_blank" rel="noopener noreferrer">acervo público na AWS</a>. Contém dados modificados do Copernicus Sentinel</td><td id="font-s5p"></td></tr>
+      <tr><td>Queimadas</td><td><a href="https://terrabrasilis.dpi.inpe.br/queimadas/portal/" target="_blank" rel="noopener noreferrer">Programa Queimadas do INPE</a>, todos os satélites</td><td id="font-inpe"></td></tr>
+      <tr><td>MP2,5 de longo prazo</td><td><a href="https://www.satpm.org/v6-gl-03" target="_blank" rel="noopener noreferrer">SatPM V6.GL.03</a>, da Universidade de Washington em St. Louis (CC BY 4.0)</td><td id="font-satpm"></td></tr>
+      </tbody></table></div>
+      <p class="obs">Os dados que o painel usa ficam <a href="https://github.com/ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/tree/main/dados" target="_blank" rel="noopener noreferrer">guardados no GitHub</a>, hora a hora, em arquivos que abrem no Excel.</p></div></details>
+    <details><summary>Que regra cada parte segue</summary><div class="corpo"><div class="rolagem"><table class="fontes">
+      <thead><tr><th>Parte do painel</th><th>Regra</th><th>De quem é</th></tr></thead><tbody>
+      <tr><td>Índice e cores</td><td>IQAr, com cinco faixas. O maior poluente define o índice</td><td><a href="https://www.gov.br/mma/pt-br/assuntos/meio-ambiente-urbano-recursos-hidricos-qualidade-ambiental/qualidade-do-ar/indice-de-qualidade-do-ar-iqar/orientacao-tecnica-indice-de-qualidade-do-ar-jan-25.pdf" target="_blank" rel="noopener noreferrer">Ministério do Meio Ambiente</a>, pela Resolução Conama nº 506/2024. A CETESB e o Ministério da Saúde usam as mesmas faixas</td></tr>
+      <tr><td>Dado mínimo</td><td>2/3 das horas na média de 24 horas e 3/4 na de 8 horas</td><td><a href="https://www.gov.br/mma/pt-br/centrais-de-conteudo/publicacoes/qualidade-ambiental-e-meio-ambiente-urbano/guia-tecnico-monitoramento-avaliacao-qualidade-do-ar-2026.pdf" target="_blank" rel="noopener noreferrer">Guia técnico do MMA, 2026</a></td></tr>
+      <tr><td>Previsão do ar</td><td>Cada estação corrige o CAMS na mesma hora do dia, com ao menos 3 dos 4 dias anteriores. No ozônio vale a razão, nos demais a diferença. Vale por 48 horas. SO₂ e CO ficam sem previsão</td><td><a href="https://airindex.eea.europa.eu/AQI/index.html" target="_blank" rel="noopener noreferrer">Agência Europeia do Ambiente</a></td></tr>
+      <tr><td>O que fazer</td><td>Orientação por faixa para a população, os grupos sensíveis e a rede</td><td>Ministério da Saúde, <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Nota Técnica nº 103/2026</a></td></tr>
+      <tr><td>Calor</td><td>Níveis do Protocolo de Calor para os dias e UTCI por região para agora</td><td><a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/" target="_blank" rel="noopener noreferrer">Painel de Sensação Térmica</a> do CISC</td></tr>
+      <tr><td>Índice conferido</td><td>Usa só as leituras que passaram na checagem com o resto da rede. Um sensor parado em zero sai sozinho</td><td>Escolha deste painel</td></tr>
+      <tr><td>Regiões sem estação</td><td>Recebem a média das estações. A interpolação por distância foi testada e errou o mesmo tanto</td><td>Escolha deste painel, testada com um ano de leituras</td></tr>
+      <tr><td>Índice do dia</td><td>O maior índice hora a hora, na estação com o ar pior. Hora já medida vale mais que a prevista</td><td>Escolha deste painel</td></tr>
+      <tr><td>Calor e ar juntos</td><td>Calor nível 3 ou mais e ar fora da faixa Boa</td><td>Sugestão deste painel, a equipe define</td></tr>
+      <tr><td>Tendência</td><td>Compara o dia com hoje no próprio CAMS. Sobe ou cai quando muda mais de 20%</td><td>Escolha deste painel</td></tr>
+      <tr><td>Sinal de fumaça</td><td>Índice de aerossol do Sentinel-5P, média sobre a cidade e o entorno. Abaixo de 1, sem sinal. De 1 a 2, sinal fraco. A partir de 2, sinal claro</td><td>Escolha deste painel, conferida com a fumaça de agosto e setembro de 2024 e com 120 dias de 2026</td></tr>
+      </tbody></table></div></div></details>
+    <details><summary>Limites de cada poluente por faixa</summary><div class="corpo"><div class="rolagem" id="tab-faixas"></div>
+      <p class="obs">Concentrações em µg/m³, com CO em ppm. O índice da estação é o maior entre os poluentes, não a média deles.</p></div></details>
+  </section>
+</main>
+
+<footer><div class="largura">
+  <img src="img/dvs-cisc.png" width="1700" height="194" alt="CISC, Diretoria de Vigilância em Saúde, SUS e Prefeitura de Porto Alegre">
+  <div><p><strong>Painel de Qualidade do Ar e Saúde de Porto Alegre</strong>, do CISC, Centro de Informação em Saúde e Clima. Veja também o <a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/">Painel de Sensação Térmica</a>.</p>
+  <p>Em emergência, ligue SAMU <strong>192</strong>, Defesa Civil <strong>199</strong> ou Bombeiros <strong>193</strong>.</p></div>
+</div></footer>
+<div id="dica" role="tooltip" hidden></div>
+<script id="congelado" type="application/json">null</script>
+<script src="app.js"></script>
+</body>
+</html>

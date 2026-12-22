@@ -1,0 +1,19 @@
+{
+  "como_usar": "Cada item tira um poluente do índice conferido. Quando a SMAMUS confirmar a leitura, preencha 'ate' com o último dia em verificação (AAAA-MM-DD) ou apague o item. Sensor parado em zero por 24 horas entra sozinho, sem precisar estar aqui.",
+  "itens": [
+    {
+      "estacoes": ["upa", "restinga", "rodoviaria", "amrigs", "saocarlos"],
+      "poluente": "so2",
+      "desde": "2026-03-17",
+      "ate": null,
+      "motivo": "Subiu nas cinco estações na mesma semana e a Unidade Móvel não acompanhou."
+    },
+    {
+      "estacoes": ["movel"],
+      "poluente": "mp25",
+      "desde": "2026-02-10",
+      "ate": null,
+      "motivo": "Subiu em fevereiro sem que as outras estações acompanhassem, e em parte das horas passa do MP10 da mesma estação."
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+# Coleta os dados e publica o painel.
+#
+# A agenda do GitHub (schedule) atrasa e pula horários. No Painel de Sensação Térmica ela disparou só
+# 2 a 3 vezes por dia em dez/2026. Para o painel ficar em dia, use o mesmo disparo externo daquele
+# painel, chamando este arquivo de hora em hora. O passo a passo está no README.
+name: Atualizar painel de qualidade do ar
+
+on:
+  schedule:
+    - cron: "9,39 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: atualizar-painel
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    if: ${{ github.event_name != 'push' || github.actor != 'github-actions[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    env:
+      # Opcionais, em Settings > Secrets and variables > Actions > Variables.
+      COMPLETAR_COM_SMAMUS: ${{ vars.COMPLETAR_COM_SMAMUS }}
+      HELPER_HASH: ${{ vars.HELPER_HASH }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Instalar
+        run: pip install -q -r requirements.txt
+
+      - name: Testar as contas
+        run: python -m pytest -q tests
+
+      - name: Estações, previsão do ar e calor
+        id: ar
+        continue-on-error: true
+        run: python atualizar_ar.py
+
+      - name: Ver se há satélite novo
+        id: ver
+        run: python atualizar_satelite.py --precisa >> "$GITHUB_OUTPUT"
+
+      - name: Fumaça, NO2 e queimadas
+        id: satelite
+        if: steps.ver.outputs.precisa == 'sim'
+        continue-on-error: true
+        run: |
+          pip install -q -r requirements-satelite.txt
+          python atualizar_satelite.py
+
+      - name: Guardar os dados no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados docs/dados
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Dados de $(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')"
+          for tentativa in 1 2 3; do
+            git pull -q --rebase -X theirs && git push -q && exit 0
+            sleep 5
+          done
+          exit 1
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Publicar
+        id: publicar
+        uses: actions/deploy-pages@v4
+
+      # O painel é publicado mesmo com uma fonte fora do ar. A falha fica marcada aqui.
+      - name: Avisar se alguma coleta falhou
+        if: steps.ar.outcome == 'failure' || steps.satelite.outcome == 'failure'
+        run: |
+          echo "::error::Coleta das estações: ${{ steps.ar.outcome }}. Satélite e queimadas: ${{ steps.satelite.outcome }}. Veja o registro dos passos acima."
+          exit 1

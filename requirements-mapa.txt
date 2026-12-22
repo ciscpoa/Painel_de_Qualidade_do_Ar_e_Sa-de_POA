@@ -1,0 +1,5 @@
+# Mapa de longo prazo do SatPM, usado por atualizar_mapa_anual.py
+h5netcdf>=1.3
+h5py>=3.11
+fsspec>=2024.6
+aiohttp>=3.9

@@ -1,0 +1,107 @@
+"""Confere as contas do painel sem internet."""
+import datetime as dt
+
+import numpy as np
+import pytest
+
+from ar import helper, historico, iqar, queimadas, smamus
+from ar.config import ESTACOES
+from ar.mapa import Mapa
+from ar.verificacao import Verificacao
+
+
+def test_indice_do_mma():
+    assert iqar.indice("o3", 100) == 40 and iqar.indice("o3", 101) == 41 and iqar.indice("o3", 145) == 100
+    assert iqar.indice("mp25", 15.4) == 40 and iqar.indice("mp25", 15.5) == 41
+    assert iqar.faixa(80) == 2 and iqar.faixa(81) == 3
+
+
+def test_indice_vira_concentracao_e_volta():
+    for pol in ("mp25", "mp10", "o3", "no2"):
+        for i in (0, 12, 40, 55, 80, 97, 120, 180):
+            assert abs(iqar.indice(pol, iqar.concentracao(pol, i)) - i) <= 2
+
+
+def resposta(valor=20, hora="2026-12-22T18:00:00.000Z"):
+    tipos = ("pm2.5", "pm10", "o3", "no2", "so2", "co", "iqa_final")
+    return {"body": [{"station_id": c["helper"], "name": c["nome"], "latitude": str(c["lat"]), "longitude": str(c["lon"]),
+                      "readings": [{"sensor_type": t, "value": valor, "created_at": hora} for t in tipos]} for c in ESTACOES.values()]}
+
+
+def test_helper_em_hora_local():
+    r = helper.interpreta(resposta())
+    assert set(r) == set(ESTACOES)
+    linhas = helper.linhas(r)
+    assert linhas[("2026-12-22T15:00", "amrigs")]["mp25"] == 20
+
+
+def test_helper_com_formato_novo_avisa():
+    with pytest.raises(ValueError):
+        helper.interpreta({"erro": "fora do ar"})
+
+
+def test_historico_soma_sem_trocar_o_que_ja_existe(tmp_path):
+    k = ("2026-12-22T15:00", "amrigs")
+    assert historico.junta({k: {"mp25": 20, "o3": 30}}, "helper", True, tmp_path) == 2
+    assert historico.junta({k: {"mp25": 99, "no2": 5}}, "smamus", False, tmp_path) == 1
+    x = historico.le("2026-12-22T00:00", "2026-12-22T23:00", tmp_path)[k]
+    assert x["mp25"] == 20 and x["no2"] == 5 and x["fonte"] == "helper+smamus"
+
+
+def test_indice_do_dia_sem_a_leitura_em_verificacao(tmp_path):
+    ver = Verificacao([{"estacoes": ["amrigs"], "poluente": "so2", "desde": "2026-03-17"}])
+    historico.junta({(f"2026-12-21T{h:02d}:00", "amrigs"): {"mp25": 10, "o3": 22, "so2": 90, "iqar": 90} for h in range(24)}, "helper", True, tmp_path)
+    d = historico.atualiza_diario("2026-12-21T00:00", "2026-12-21T23:00", ver, tmp_path)[("2026-12-21", "amrigs")]
+    assert (d["publicado"], d["conferido"], d["horas"]) == (90, 22, 24)
+
+
+def test_sensor_parado_em_zero():
+    s = {e: {p: [5] * 72 for p in ("mp25", "mp10", "o3", "no2", "so2", "co")} for e in ESTACOES}
+    s["movel"]["no2"] = [4] * 10 + [0] * 62
+    s["upa"]["so2"] = [0] * 72          # em dia limpo o SO2 fica em zero de verdade
+    r = historico.parados(s, "2026-12-19T00:00")
+    assert [(i["estacoes"], i["poluente"], i["desde"]) for i in r] == [(["movel"], "no2", "2026-12-19T10:00")]
+
+
+def test_verificacao_termina_na_data():
+    v = Verificacao([{"estacoes": ["upa"], "poluente": "so2", "desde": "2026-03-17", "ate": "2026-12-01"}])
+    assert v.vale("upa", "so2", "2026-12-01T23:00") and not v.vale("upa", "so2", "2026-12-02T00:00") and not v.vale("upa", "so2", "2026-03-16T23:00")
+
+
+def test_estacoes_nas_regioes_certas():
+    m = Mapa.carrega()
+    r = {e: m.regiao(c["lat"], c["lon"])["nome"] for e, c in ESTACOES.items()}
+    assert r == {"amrigs": "Partenon", "movel": "Leste", "upa": "Noroeste", "restinga": "Restinga", "rodoviaria": "Centro", "saocarlos": "Lomba do Pinheiro"}
+    assert m.regiao(-30.5, -51.0) is None
+
+
+CAB = "id,lat,lon,data_hora_gmt,satelite,municipio,estado,pais,municipio_id,estado_id,pais_id,numero_dias_sem_chuva,precipitacao,risco_fogo,bioma,frp\n"
+
+
+def test_queimadas_junta_deteccoes_do_mesmo_lugar(tmp_path, monkeypatch):
+    monkeypatch.setattr(queimadas, "RESUMO", tmp_path / "q.csv")
+    monkeypatch.setattr(queimadas, "PERTO", tmp_path / "p.csv")
+    fabrica = "a,-29.86,-51.38,{d} 04:23:00,NOAA-20,TRIUNFO,RIO GRANDE DO SUL,Brasil,1,43,33,1,0,0.1,Pampa,2\n" * 3
+    fogo = "d,-30.10,-51.02,{d} 17:23:00,NOAA-21,VIAMÃO,RIO GRANDE DO SUL,Brasil,1,43,33,1,0,0.1,Pampa,2\n"
+    longe = "c,-17,-63,{d} 00:10:00,GOES-19,,,Bolívia,,,,,,,,9\n"
+    dias = [dt.date(2026, 12, 22) - dt.timedelta(i) for i in range(8)]
+    r = {d: queimadas.interpreta(CAB + (fabrica + longe + (fogo if i == 1 else "")).format(d=d)) for i, d in enumerate(dias)}
+    assert (r[dias[1]]["rs"], r[dias[1]]["brasil"], r[dias[1]]["america_sul"]) == (2, 2, 3)
+    queimadas.guarda(r, set(dias[1:]))
+    p = queimadas.para_pagina()
+    # O ponto que aparece todo dia é indústria, e não queimada.
+    assert p["fixos"] == 1 and [x["perto"] for x in p["dias"]][-2:] == [1, 0] and p["perto"][0]["m"] == "Viamão"
+    assert queimadas.pendentes(dias[0], 8) == [dias[0]]
+
+
+def test_smamus_no_formato_da_consulta():
+    t = int(dt.datetime(2026, 12, 22, 18, 0, 9, tzinfo=dt.timezone.utc).timestamp())
+    r = smamus.interpreta({"amrigs_iqa": [{"TimeStamp": t, "iqa_pm25": 11, "iqa_pm10": 8, "iqa_o3": 21, "iqa_no2": 3, "iqa_so2": 30, "iqa_co": None, "iqa_final": 30}]})
+    x = r[("2026-12-22T15:00", "amrigs")]
+    assert x["mp25"] == 11 and x["iqar"] == 30 and x.get("co") is None
+
+
+def test_mapa_do_sentinela_na_ordem_certa():
+    sentinela = pytest.importorskip("ar.sentinela", exc_type=ImportError)
+    lat, lon = sentinela.grade_no2()
+    assert np.all(np.diff(lat) > 0) and np.all(np.diff(lon) > 0) and lat[0] > -30.31 and lon[-1] < -50.99

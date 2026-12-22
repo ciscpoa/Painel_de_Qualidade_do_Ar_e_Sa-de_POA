@@ -1,0 +1,2 @@
+# Sentinel-5P, usado por atualizar_satelite.py
+rasterio>=1.4,<2
