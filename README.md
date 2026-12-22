@@ -36,14 +36,25 @@ bom e mostra o horário dele.
 A agenda do próprio GitHub atrasa e pula horários. No Painel de Sensação Térmica ela disparou só 2 a 3
 vezes por dia. A solução é a mesma daquele painel, um disparo externo.
 
-1. No token *fine-grained* que já dispara o Painel de Sensação Térmica, inclua este repositório, com a
-   permissão **Actions: Read and write**. Se preferir, crie um token só para este.
-2. No mesmo agendador (cron-job.org ou o servidor do CISC), crie uma tarefa **de hora em hora, no
-   minuto 12**, com um `POST` para
-   `https://api.github.com/repos/ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/actions/workflows/atualizar_painel.yml/dispatches`
-   e os cabeçalhos `Authorization: Bearer TOKEN`, `Accept: application/vnd.github+json` e
-   `X-GitHub-Api-Version: 2022-11-28`.
-3. No corpo do pedido, coloque `{"ref": "main"}`.
+1. Abra o [token *fine-grained*](https://github.com/settings/personal-access-tokens) que já dispara o
+   Painel de Sensação Térmica, na conta dona dos repositórios, e inclua este repositório em *Repository
+   access*. A permissão é a mesma, **Actions: Read and write**. Se preferir, crie um token só para este.
+2. No mesmo agendador (cron-job.org ou o servidor do CISC), copie a tarefa das estações e troque três
+   coisas:
+   - o endereço, para
+     `https://api.github.com/repos/ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/actions/workflows/atualizar_painel.yml/dispatches`
+   - o corpo do `POST`, para `{"ref":"main"}`
+   - o horário, para **uma vez por hora, no minuto 12**
+
+Os cabeçalhos continuam iguais: `Authorization: Bearer TOKEN`, `Accept: application/vnd.github+json`,
+`X-GitHub-Api-Version: 2022-11-28` e `Content-Type: application/json`.
+
+No servidor do CISC, o mesmo pode ser feito com o GitHub CLI no cron (`12 * * * *`):
+`gh workflow run atualizar_painel.yml -R ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA`.
+
+Para conferir, abra **Actions**. Deve aparecer uma rodada nova por hora, com o rótulo *Manually run*.
+Enquanto o disparo externo não existir, a agenda do GitHub fica como reserva e o painel pode passar
+horas sem atualizar. Nesse caso ele mesmo avisa, na faixa amarela do topo.
 
 Nunca grave o token no repositório. Para atualizar à mão, abra **Actions**, escolha *Atualizar painel de
 qualidade do ar* e clique em **Run workflow**.
