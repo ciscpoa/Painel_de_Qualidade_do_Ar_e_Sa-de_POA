@@ -28,15 +28,15 @@ jobs:
     timeout-minutes: 25
     environment:
       name: github-pages
-      url: ${{ steps.publicar.outputs.page_url }}
+      url: ${{ steps.publicar.outputs.page_url || steps.publicar2.outputs.page_url }}
     env:
       # Opcionais, em Settings > Secrets and variables > Actions > Variables.
       COMPLETAR_COM_SMAMUS: ${{ vars.COMPLETAR_COM_SMAMUS }}
       HELPER_HASH: ${{ vars.HELPER_HASH }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -78,15 +78,26 @@ jobs:
           done
           exit 1
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
 
       - name: Publicar
         id: publicar
-        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      # Às vezes o GitHub demora a enxergar o pacote que acabou de receber. Espera um pouco e tenta de novo.
+      - name: Esperar para tentar de novo
+        if: steps.publicar.outcome == 'failure'
+        run: sleep 45
+
+      - name: Publicar, segunda tentativa
+        id: publicar2
+        if: steps.publicar.outcome == 'failure'
+        uses: actions/deploy-pages@v5
 
       # O painel é publicado mesmo com uma fonte fora do ar. A falha fica marcada aqui.
       - name: Avisar se alguma coleta falhou

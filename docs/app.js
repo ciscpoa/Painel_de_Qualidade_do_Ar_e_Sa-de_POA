@@ -55,6 +55,9 @@ const agoraISO = () => new Date().toLocaleString("sv-SE", { timeZone: "America/S
 const quandoISO = () => CONGELADO ? CONGELADO.quando : agoraISO(), hojeISO = () => quandoISO().slice(0, 10);
 const ddmm = iso => iso.slice(8, 10) + "/" + iso.slice(5, 7), ddmma = iso => ddmm(iso) + "/" + iso.slice(0, 4);
 const horaMin = iso => iso.slice(11, 16).replace(/^0/, "").replace(":", "h").replace(/h00$/, "h");
+/* "das 16h" e "da 1h", "às 16h" e "à 0h30", "na terça" e "no sábado" */
+const umaHora = iso => +iso.slice(11, 13) < 2, das = iso => (umaHora(iso) ? "da " : "das ") + horaMin(iso), as = iso => (umaHora(iso) ? "à " : "às ") + horaMin(iso);
+const naSemana = iso => (/^(sáb|dom)/i.test(semana(iso)) ? "no " : "na ") + minus(semana(iso));
 const junta = l => l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " e " + l[l.length - 1];
 const minus = s => s.charAt(0).toLowerCase() + s.slice(1), maius = s => s.charAt(0).toUpperCase() + s.slice(1);
 const validos = l => l.filter(x => x != null), media = l => l.reduce((a, b) => a + b, 0) / l.length, maior = l => { const v = validos(l); return v.length ? Math.max(...v) : null; };
@@ -119,7 +122,7 @@ function montaManchete() {
   const partes = [], titulo = $("#manchete");
   if (!n) {
     titulo.textContent = "Sem leitura recente das estações";
-    partes.push(ULTIMA ? `A última leitura é das ${horaMin(ULTIMA)} de ${minus(semana(ULTIMA))}, ${ddmma(ULTIMA)}. O painel volta sozinho quando a rede enviar dados.` : "As estações não enviaram dados.");
+    partes.push(ULTIMA ? `A última leitura é ${das(ULTIMA)} de ${minus(semana(ULTIMA))}, ${ddmma(ULTIMA)}. O painel volta sozinho quando a rede enviar dados.` : "As estações não enviaram dados.");
   } else {
     const top = l[0], pior = categoria(top.conf), boas = l.filter(e => categoria(e.conf).n === 1).length, piores = l.filter(e => categoria(e.conf).n === pior.n).length;
     titulo.textContent = pior.n >= 3 ? `Ar ${pior.nome.toLowerCase()} ${piores === 1 ? em(top) : `em ${ext(piores)} ${todas6()}`}`
@@ -129,21 +132,23 @@ function montaManchete() {
     partes.push("O maior índice conferido é ", el("strong", {}, String(top.conf)), `, ${em(top)}, na faixa ${pior.nome}, por ${POL[top.qConf].nome}.`);
     l.filter(e => difere(e) && categoria(e.pub).n !== categoria(e.conf).n).forEach(e => partes.push(` A SMAMUS publica ${e.pub} ${em(e)}, faixa ${categoria(e.pub).nome}, por um ${POL[e.qPub].nome} que está em verificação. `, el("a", { href: "#confianca" }, "Veja por quê"), "."));
   }
-  if (q.length) partes.push(" O alerta dos próximos dias é o ", el("strong", {}, "calor"), `, nível ${junta([...new Set(q.map(d => String(d.nivel)))])} em ${junta(q.map(d => ddmm(d.data)))}.`);
+  const am = previsao && previsao.dias[1].pior, faixaAm = am && categoria(am.iqar), arPior = (n && categoria(l[0].conf).n > 1) || (am && faixaAm.n > 1);
+  if (am && faixaAm.n > 1) partes.push(" Para amanhã, a previsão é de faixa ", el("strong", {}, faixaAm.nome), `, com índice até ${am.iqar} ${em(am.est)}.`);
+  if (q.length) partes.push(arPior ? " O " : " O alerta dos próximos dias é o ", el("strong", {}, "calor"), `${arPior ? " também preocupa, com" : ","} nível ${junta([...new Set(q.map(d => String(d.nivel)))])} em ${junta(q.map(d => ddmm(d.data)))}.`);
   $("#manchete-apoio").replaceChildren(...partes);
   const atras = EST.filter(e => e.viva && e.hora !== ULTIMA), fora = EST.filter(e => !e.viva);
-  $("#manchete-fonte").textContent = ULTIMA ? `Leitura das ${horaMin(ULTIMA)} de ${minus(semana(ULTIMA))}, ${ddmma(ULTIMA)}. Rede da SMAMUS, pela API da Helper.` + (atras.length ? ` ${junta(atras.map(e => `${e.nome} é das ${horaMin(e.hora)}`))}.` : "") + (n && fora.length ? ` Sem leitura recente ${junta(fora.map(em))}.` : "") : "";
+  $("#manchete-fonte").textContent = ULTIMA ? `Leitura ${das(ULTIMA)} de ${minus(semana(ULTIMA))}, ${ddmma(ULTIMA)}. Rede da SMAMUS, pela API da Helper.` + (atras.length ? ` ${junta(atras.map(e => `${e.nome} é ${das(e.hora)}`))}.` : "") + (n && fora.length ? ` Sem leitura recente ${junta(fora.map(em))}.` : "") : "";
   montaFaixaTopo();
 }
 function montaFaixaTopo() {
   const h = horasEntre(AR.atualizado_em, quandoISO()), t = $("#faixa-topo");
-  if (CONGELADO) { $("#faixa-fase").textContent = `Cópia guardada em ${ddmma(CONGELADO.quando)} às ${horaMin(CONGELADO.quando)}.`; t.textContent = "Os números não mudam depois disso. O painel ao vivo fica em ciscpoa.github.io."; return; }
-  t.textContent = h >= 3 ? `Atenção, a coleta automática está parada desde ${horaMin(AR.atualizado_em)} de ${ddmm(AR.atualizado_em)}.` : `Atualizado às ${horaMin(AR.atualizado_em)} de ${ddmma(AR.atualizado_em)}.`;
+  if (CONGELADO) { $("#faixa-fase").textContent = `Cópia guardada em ${ddmma(CONGELADO.quando)} ${as(CONGELADO.quando)}.`; t.textContent = "Os números não mudam depois disso. O painel ao vivo fica em ciscpoa.github.io."; return; }
+  t.textContent = h >= 3 ? `Atenção, a coleta automática está parada desde ${horaMin(AR.atualizado_em)} de ${ddmm(AR.atualizado_em)}.` : `Atualizado ${as(AR.atualizado_em)} de ${ddmma(AR.atualizado_em)}.`;
 }
 /* A linha do satélite na manchete só aparece com uma passagem de até 2 dias. */
 function montaLinhaSat() {
   const u = ultimaFumaca(), p = $("#manchete-sat"); p.hidden = !u || horasEntre(u.d + "T00:00", hojeISO() + "T00:00") > 48; if (p.hidden) return;
-  const n = nivelFumaca(u.v); p.replaceChildren(`O satélite que passou ${quandoDia(u.d)} às ${horaMin("0000-00-00T" + u.h)} `, ...(n ? ["viu ", el("strong", {}, n === 2 ? "sinal claro de fumaça ou poeira" : "sinal fraco de fumaça ou poeira"), " sobre a cidade. "] : ["não viu fumaça sobre a cidade. "]), el("a", { href: "#satelite" }, "Veja o satélite"), ".");
+  const n = nivelFumaca(u.v); p.replaceChildren(`O satélite que passou ${quandoDia(u.d)} ${as("0000-00-00T" + u.h)} `, ...(n ? ["viu ", el("strong", {}, n === 2 ? "sinal claro de fumaça ou poeira" : "sinal fraco de fumaça ou poeira"), " sobre a cidade. "] : ["não viu fumaça sobre a cidade. "]), el("a", { href: "#satelite" }, "Veja o satélite"), ".");
 }
 function escolhe(id) {
   selecionada = id; $$("[data-est]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.est === id))); montaDetalhe();
@@ -157,7 +162,7 @@ function montaLista() {
   $("#lista").replaceChildren(...com.map(e => {
     const i = indice(e), c = categoria(i), x = posicao(i, n), outro = modo === "conf" && difere(e);
     return el("li", {}, el("button", { class: "est linha", type: "button", "data-est": e.id, "aria-pressed": String(e.id === selecionada), onclick: () => escolhe(e.id), onpointerenter: () => acende(e.id, true), onpointerleave: () => acende(e.id, false) },
-      el("span", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro, outro && [", ", el("em", {}, `publicado ${e.pub}`)], e.hora !== ULTIMA && `, às ${horaMin(e.hora)}`)),
+      el("span", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro, outro && [", ", el("em", {}, `publicado ${e.pub}`)], e.hora !== ULTIMA && `, ${as(e.hora)}`)),
       el("span", { class: "trilho" }, CAT.slice(0, n).map(k => el("i", { class: "f" + k.n })), el("span", { class: "ponto f" + c.n, style: `left:${x}%` }), el("span", { class: "num" + (x > 88 ? " esq" : ""), style: `left:${x}%` }, String(i)), el("span", { class: "vh" }, `, faixa ${c.nome}, definido pelo `)),
       el("span", { class: "quem" }, define(e) ? POL[define(e)].nome : "")));
   }), ...sem.map(e => el("li", { class: "fora" }, el("div", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro)), el("span", {}, !e.hora ? "sem leitura nos últimos 7 dias" : !e.nova ? `sem leitura desde ${horaMin(e.hora)} de ${ddmm(e.hora)}` : "sem leitura conferida agora"))));
@@ -167,7 +172,7 @@ function montaDetalhe() {
   const i = indice(e), max = Math.max(...Object.values(e.pol)), n = max <= 72 ? 2 : max <= 110 ? 3 : max <= 185 ? 4 : 5, ver = ORDEM.filter(p => e.pol[p] != null && emVerif(e.id, p));
   cx.replaceChildren(
     el("div", { class: "topo" }, el("h3", {}, `Poluentes ${em(e)}`), i != null && el("span", { class: "chip f" + categoria(i).n }, `${categoria(i).nome}, ${i}`)),
-    el("p", { class: "meta" }, `${e.bairro}, região ${e.regiao || "fora do mapa"}. Estação ${e.tipo}.` + (e.nova ? "" : ` Leitura antiga, das ${horaMin(e.hora)} de ${ddmm(e.hora)}.`)),
+    el("p", { class: "meta" }, `${e.bairro}, região ${e.regiao || "fora do mapa"}. Estação ${e.tipo}.` + (e.nova ? "" : ` Leitura antiga, ${das(e.hora)} de ${ddmm(e.hora)}.`)),
     el("ul", { class: "barras" }, ORDEM.map(p => { const v = e.pol[p]; return el("li", { class: v == null ? "falta" : ver.includes(p) ? "verif" : p === e.qConf ? "maior" : "" },
       el("span", { class: "rot" }, POL[p].nome), el("span", { class: "tr", style: `--ref:${100 / n}%` }, el("i", { style: `width:${v == null ? 0 : posicao(v, n)}%` })),
       el("span", { class: "val" }, v == null ? "" : String(v)), el("span", { class: "expl" }, v == null ? "sem leitura" : ver.includes(p) ? el("span", { class: "tarja" }, "em verificação") : POL[p].desc)); })),
@@ -203,7 +208,7 @@ function montaMapa() {
   }) : m.regioes.filter(calorDe).map(r => el("span", { class: "rot-cal", "aria-hidden": "true", style: `left:${r.px}%;top:${r.py}%` }, nf(calorDe(r).u, 0) + "°"));
   $("#mapa").replaceChildren(s, el("span", { class: "rio", "aria-hidden": "true" }, "Guaíba"), ...nos);
   $("#mapa-titulo").textContent = ar ? "Ar por região" : "Calor por região";
-  $("#mapa-ajuda").textContent = ar ? (ULTIMA ? `Índice conferido, às ${horaMin(ULTIMA)} de ${ddmm(ULTIMA)}` : "") : calorReg.quando ? `Sensação térmica (UTCI), às ${horaMin(calorReg.quando)} de ${ddmm(calorReg.quando)}` : "Sem dado de calor agora";
+  $("#mapa-ajuda").textContent = ar ? (ULTIMA ? `Índice conferido, ${as(ULTIMA)} de ${ddmm(ULTIMA)}` : "") : calorReg.quando ? `Sensação térmica (UTCI), ${as(calorReg.quando)} de ${ddmm(calorReg.quando)}` : "Sem dado de calor agora";
   const amostra = () => { const a = sv("svg", { viewBox: "0 0 22 15", "aria-hidden": "true" }); const d = sv("defs"); d.append(risco("risco2")); a.append(d, sv("rect", { width: 22, height: 15, fill: "url(#risco2)" })); return a; };
   const niveis = [...new Set(m.regioes.map(r => calorDe(r)?.c).filter(Boolean))].sort(), v = porConf();
   $("#mapa-leg").replaceChildren(...(ar ? [v.length > 0 && el("span", {}, el("i", { class: "q f" + categoria(v[v.length - 1].conf).n }), "Medido por uma estação"), fE > 0 && el("span", {}, amostra(), `Sem estação, estimado em ${est} pela média das outras`)].filter(Boolean)
@@ -225,7 +230,7 @@ function satDaRegiao(n) {
 }
 function montaTabRegioes() {
   const est = estimado(), temCalor = calorAgora(), l = [...MAPA.regioes].sort((a, b) => (temCalor ? (calorDe(b)?.u ?? 0) - (calorDe(a)?.u ?? 0) : 0) || a.nome.localeCompare(b.nome));
-  $("#tab-regioes").replaceChildren(el("table", { class: "regs" }, el("thead", {}, el("tr", {}, ["Região", "Ar agora", "Como foi obtido", temCalor && `Calor às ${horaMin(calorReg.quando)}`, "Estação de ar mais próxima"].filter(Boolean).map(t => el("th", {}, t)))),
+  $("#tab-regioes").replaceChildren(el("table", { class: "regs" }, el("thead", {}, el("tr", {}, ["Região", "Ar agora", "Como foi obtido", temCalor && `Calor ${as(calorReg.quando)}`, "Estação de ar mais próxima"].filter(Boolean).map(t => el("th", {}, t)))),
     el("tbody", {}, l.map(r => { const e = estDaRegiao(r.n), i = e ? e.conf : est, q = calorDe(r); return el("tr", {}, el("td", {}, r.nome), el("td", {}, i == null ? "sem leitura" : el("span", { class: "chip f" + categoria(i).n }, `${categoria(i).nome}, ${i}`)), el("td", {}, e ? `Medido ${em(e)}` : i == null ? "" : "Estimado"),
       temCalor && el("td", {}, q ? el("span", { class: "chip f" + q.c }, `${nf(q.u, 1)} °C`) : "", q ? " " + descCalor(q) : "sem dado"), el("td", {}, e ? "na própria região" : `${nf(distDe(r.n), 1)} km, em média`)); }))));
 }
@@ -344,7 +349,7 @@ function montaDias() {
   }
   const pior = flag.reduce((a, b) => b.q.nivel * 10 + b.cat.n > a.q.nivel * 10 + a.cat.n ? b : a);
   cx.replaceChildren(el("h3", {}, "Calor forte e ar pior no mesmo dia"),
-    el("p", {}, `${junta(flag.map((f, i) => nomeDia(f.d.data, i)))} ${flag.length > 1 ? "juntam" : "junta"} calor nível 3 ou mais e ar fora da faixa Boa, ${em(pior.d.pior.est)}.` + (pior.q.janela ? ` Na ${minus(semana(pior.d.data))}, o horário mais crítico do calor vai das ${pior.q.janela}.` : "")),
+    el("p", {}, `${junta(flag.map((f, i) => nomeDia(f.d.data, i)))} ${flag.length > 1 ? "juntam" : "junta"} calor nível 3 ou mais e ar fora da faixa Boa, ${em(pior.d.pior.est)}.` + (pior.q.janela ? ` ${maius(naSemana(pior.d.data))}, o horário mais crítico do calor vai das ${pior.q.janela}.` : "")),
     el("dl", {}, el("div", {}, el("dt", {}, `Pelo calor, nível ${pior.q.nivel}`), el("dd", {}, (pior.q.publico || [])[0] || "Siga o Protocolo de Calor.")),
       el("div", {}, el("dt", {}, `Pelo ar, faixa ${pior.cat.nome}`), el("dd", {}, CUID[pior.cat.n].junto)),
       el("div", {}, el("dt", {}, "Janelas"), el("dd", {}, "Se precisar fechar a casa nas horas de mais poluição, garanta ventilação e um lugar fresco."))));
@@ -414,11 +419,11 @@ function montaGrafico() {
   box.replaceChildren(svg);
 }
 function montaEstado() {
-  const cx = $("#estado"), g = calor.gerado_em ? ` Calor do Painel de Sensação Térmica, previsão gerada em ${ddmm(calor.gerado_em)} às ${horaMin(calor.gerado_em)}.` : "";
+  const cx = $("#estado"), g = calor.gerado_em ? ` Calor do Painel de Sensação Térmica, previsão gerada em ${ddmm(calor.gerado_em)} ${as(calor.gerado_em)}.` : "";
   if (!previsao) { cx.replaceChildren(el("p", {}, el("strong", {}, "A previsão do ar não está disponível agora."), ` O painel tenta de novo a cada 10 minutos. O que já foi medido aparece normalmente.${g}`), !CONGELADO && el("button", { type: "button", onclick: () => recarrega(true) }, "Tentar agora")); return; }
   const de = somaHoras(previsao.base + "T00:00", -96), ate = somaHoras(previsao.base + "T00:00", -24), b = previsao.buscado_em;
   cx.replaceChildren(el("p", {}, el("strong", {}, previsao.ajustou ? "Previsão do CAMS ajustada pelas estações." : "Previsão sem ajuste local, só com a tendência."),
-    (b ? ` Buscada às ${horaMin(b)} de ${ddmm(b)}` : "") + (previsao.ajustou ? ` e corrigida com as leituras de ${ddmm(de)} a ${ddmm(ate)}.` : `. A regra pede leituras em ao menos 3 dos 4 dias anteriores.`) + g));
+    (b ? ` Buscada ${as(b)} de ${ddmm(b)}` : "") + (previsao.ajustou ? ` e corrigida com as leituras de ${ddmm(de)} a ${ddmm(ate)}.` : `. A regra pede leituras em ao menos 3 dos 4 dias anteriores.`) + g));
 }
 
 /* ---------- 3. O que fazer (resumo da NT 103/2026, itens 4 a 6) ---------- */
@@ -500,10 +505,10 @@ function montaFumaca() {
   const F = DIARIO && DIARIO.fumaca || [], u = ultimaFumaca(), cx = $("#fumaca"); cx.hidden = !u; if (!u) return;
   const n = nivelFumaca(u.v), qd = quandoDia(u.d), com = F.filter(x => x.v != null), fr = com.filter(x => nivelFumaca(x.v) === 1).length, cl = com.filter(x => nivelFumaca(x.v) === 2).length;
   $("#fum-titulo").textContent = n === 2 ? `Sinal claro de fumaça ou poeira ${qd}` : n === 1 ? `Sinal fraco de fumaça ou poeira ${qd}` : `Sem sinal de fumaça ${qd}`;
-  $("#fum-apoio").textContent = `O índice de aerossol do Sentinel-5P ficou em ${nf(u.v, 1)} na passagem das ${horaMin("0000-00-00T" + u.h)}${u.d === hojeISO() ? "" : ` de ${ddmm(u.d)}`}. Fumaça e poeira começam a aparecer acima de 1. Nos últimos 30 dias, ${cl ? `${dias_(cl)} ${cl === 1 ? "teve" : "tiveram"} sinal claro` : "nenhum dia teve sinal claro"} e ${fr ? `${dias_(fr)} ${fr === 1 ? "teve" : "tiveram"} sinal fraco` : "nenhum teve sinal fraco"}. O satélite olha o ar inteiro, do chão até o alto. Para saber o que chega à rua, compare com o MP2,5 das estações.`;
+  $("#fum-apoio").textContent = `O índice de aerossol do Sentinel-5P ficou em ${nf(u.v, 1)} na passagem ${das("0000-00-00T" + u.h)}${u.d === hojeISO() ? "" : ` de ${ddmm(u.d)}`}. Fumaça e poeira começam a aparecer acima de 1. Nos últimos 30 dias, ${cl ? `${dias_(cl)} ${cl === 1 ? "teve" : "tiveram"} sinal claro` : "nenhum dia teve sinal claro"} e ${fr ? `${dias_(fr)} ${fr === 1 ? "teve" : "tiveram"} sinal fraco` : "nenhum teve sinal fraco"}. O satélite olha o ar inteiro, do chão até o alto. Para saber o que chega à rua, compare com o MP2,5 das estações.`;
   const prev = previsaoFumaca(); $("#fum-previsao").hidden = !prev; $("#fum-previsao").textContent = prev || "";
   serie("#g-fum", { v: F.map(x => x.v), min: -3, max: 2.4, passo: 1, pontos: true, liga: false, marca: F.indexOf(u), rotulo: nf(u.v, 1), refs: [{ v: 1, t: "sinal fraco a partir de 1" }, { v: 2, t: "sinal claro a partir de 2" }], eixo: eixoDias(F.map(x => x.d)), desc: "Índice de aerossol do Sentinel-5P sobre Porto Alegre, um valor por dia.",
-    dica: i => [el("div", { class: "t" }, `${semana(F[i].d)}, ${ddmm(F[i].d)}`), F[i].v == null ? el("div", {}, "sem passagem com dado") : el("div", {}, el("strong", {}, nf(F[i].v, 1)), `, ${TIPO_FUMACA[nivelFumaca(F[i].v)]}`), F[i].h && el("div", {}, `às ${horaMin("0000-00-00T" + F[i].h)}`)] });
+    dica: i => [el("div", { class: "t" }, `${semana(F[i].d)}, ${ddmm(F[i].d)}`), F[i].v == null ? el("div", {}, "sem passagem com dado") : el("div", {}, el("strong", {}, nf(F[i].v, 1)), `, ${TIPO_FUMACA[nivelFumaca(F[i].v)]}`), F[i].h && el("div", {}, `${as("0000-00-00T" + F[i].h)}`)] });
   montaFogo();
 }
 /* A profundidade óptica do CAMS diz quanta partícula há na coluna de ar. No ano até 21/12/2026 nenhum dia chegou a 0,5,
@@ -665,11 +670,11 @@ function montaConfianca() {
 }
 function montaFontes() {
   const t = (id, x) => { $(id).textContent = x || "Sem dado ainda"; }, c = previsao || AR.cams, u = ultimaFumaca(), Q = DIARIO && DIARIO.queimadas;
-  t("#font-est", AR.helper_em && `De hora em hora. A última coleta foi às ${horaMin(AR.helper_em)} de ${ddmm(AR.helper_em)}.`);
-  t("#font-cams", c && c.buscado_em && `O modelo sai duas vezes por dia. Buscado às ${horaMin(c.buscado_em)} de ${ddmm(c.buscado_em)}.`);
-  t("#font-calor", calor.gerado_em && `Lido quando a página abre. Previsão gerada às ${horaMin(calor.gerado_em)} de ${ddmm(calor.gerado_em)}.`);
+  t("#font-est", AR.helper_em && `De hora em hora. A última coleta foi ${as(AR.helper_em)} de ${ddmm(AR.helper_em)}.`);
+  t("#font-cams", c && c.buscado_em && `O modelo sai duas vezes por dia. Buscado ${as(c.buscado_em)} de ${ddmm(c.buscado_em)}.`);
+  t("#font-calor", calor.gerado_em && `Lido quando a página abre. Previsão gerada ${as(calor.gerado_em)} de ${ddmm(calor.gerado_em)}.`);
   t("#font-s5p", u && `Uma ou duas passagens por dia, no início da tarde. A última com dado foi em ${ddmm(u.d)}.`);
-  t("#font-inpe", Q && Q.em && `Várias vezes por dia. Buscado às ${horaMin(Q.em)} de ${ddmm(Q.em)}.`);
+  t("#font-inpe", Q && Q.em && `Várias vezes por dia. Buscado ${as(Q.em)} de ${ddmm(Q.em)}.`);
   t("#font-satpm", SAT && SAT.pm25 && `Uma vez por ano. O mapa usa a ${SAT.pm25.rotulo}.`);
 }
 
