@@ -9,6 +9,13 @@ on:
   schedule:
     - cron: "9,39 * * * *"
   workflow_dispatch:
+    inputs:
+      # Existe para a tarefa do Painel de Sensação Térmica poder ser copiada no agendador sem trocar o corpo.
+      tarefa:
+        description: "Qualquer opção atualiza tudo"
+        type: choice
+        options: [tudo, estacoes, previsao]
+        default: tudo
   push:
     branches: [main]
 

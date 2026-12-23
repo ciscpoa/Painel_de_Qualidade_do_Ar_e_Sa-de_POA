@@ -28,7 +28,7 @@
 </header>
 <div class="prototipo" role="note"><p class="largura"><strong id="faixa-fase">Painel em fase de teste, com dados preliminares.</strong> <span id="faixa-topo"></span></p></div>
 <nav class="atalhos" aria-label="Seções do painel"><div class="largura">
-  <a href="#agora">Agora</a><a href="#dias">Próximos dias</a><a href="#cuidados">O que fazer</a><a href="#satelite" id="nav-sat" hidden>Satélite</a><a href="#ano">Último ano</a><a href="#confianca">Confiança nos dados</a><a href="#passos" data-gestores hidden>Próximos passos</a><a href="#dados">Sobre os dados</a>
+  <a href="#agora">Agora</a><a href="#dias">Próximos dias</a><a href="#cuidados">O que fazer</a><a href="#satelite" id="nav-sat" hidden>Satélite</a><a href="#ano">Último ano</a><a href="#confianca">Confiança nos dados</a><a href="#dados">Sobre os dados</a>
 </div></nav>
 
 <main class="largura" id="principal">
@@ -115,9 +115,9 @@
     <div class="cab-secao"><h2 id="t-ano">Último ano</h2>
       <p id="ano-apoio"></p></div>
     <div class="ano painel">
-      <div class="graf-ctrl"><label class="vh" for="sel-ano">Estação do calendário</label><select id="sel-ano"></select></div>
-      <div class="cal" id="cal-pub" data-gestores hidden></div>
-      <div class="cal" id="cal-conf"></div>
+      <div class="graf-ctrl"><label class="vh" for="sel-ano">Estação do calendário</label><select id="sel-ano"></select>
+        <div class="seg" id="seg-ano" role="group" aria-label="Qual índice o calendário mostra"><button type="button" data-ano="conf" aria-pressed="true">Conferido</button><button type="button" data-ano="pub" aria-pressed="false">Publicado</button></div></div>
+      <div class="cal" id="cal"></div>
       <div class="leg-cal" id="leg-cal"></div>
       <div class="sobra" id="sobra"></div>
     </div>
@@ -127,32 +127,23 @@
     <div class="cab-secao"><h2 id="t-conf">Quanto dá para confiar</h2>
       <p id="conf-apoio"></p></div>
     <div class="rolagem painel" id="verif-tab"></div>
-    <div class="verifs" data-gestores hidden>
-      <article class="verif-c painel"><h3>SO₂ das cinco estações compactas</h3>
+    <details class="painel abre" id="caixa-verif" hidden><summary>Ver a análise destas leituras</summary><div class="corpo">
+    <div class="verifs">
+      <article class="verif-c" id="verif-so2"><h3>SO₂ das cinco estações compactas</h3>
         <p>Subiu nas cinco na mesma semana, a partir de 17/03/2026, e a estação de referência não acompanhou. Todas as 6.795 horas em faixa Ruim ou pior das compactas, no ano até 22/12/2026, vieram dele.</p>
         <p class="ajuda">Índice de SO₂, média por semana</p><div class="graf-area" id="g-so2"></div></article>
-      <article class="verif-c painel"><h3>MP2,5 da Unidade Móvel</h3>
+      <article class="verif-c" id="verif-mp25"><h3>MP2,5 da Unidade Móvel</h3>
         <p>Triplicou entre 10 e 24/02/2026 e as compactas não acompanharam. Desde então, em 23% das horas ele passou do MP10 da mesma estação. Isso não existe, porque o MP10 já inclui o MP2,5.</p>
         <p class="ajuda">MP2,5 em µg/m³, média por semana</p><div class="graf-area" id="g-mp25"></div></article>
     </div>
-    <p class="conf-nota" data-gestores hidden>A Unidade Móvel é a estação de referência da rede. Só a comparação das compactas lado a lado com ela diz qual leitura está certa.</p>
+    <div class="verif-sat" id="verif-sat"></div>
+    </div></details>
     <div class="estim">
       <div><h3>Onde não há estação, o valor é estimado</h3>
         <p id="estim-1"></p><p id="estim-2"></p><p id="estim-3"></p><p id="estim-4" hidden></p></div>
       <div><h3>Regiões mais longe de uma estação de ar</h3>
         <p class="ajuda">Distância média até a estação mais próxima, nas regiões sem estação</p><ul class="dists" id="dists"></ul></div>
     </div>
-  </section>
-
-  <section id="passos" aria-labelledby="t-passos" data-gestores hidden>
-    <div class="cab-secao"><h2 id="t-passos">Próximos passos</h2>
-      <p>O painel já está no ar e se atualiza sozinho. Estas são as decisões que faltam para divulgar com segurança.</p></div>
-    <ol class="passos">
-      <li><b>Verificar os sensores</b><span>SMAMUS e empresa que opera a rede</span><span>Evita alerta errado no próximo inverno. O ideal é deixar cada compacta ao lado da de referência por algumas semanas.</span></li>
-      <li><b>Receber a API da SMAMUS</b><span>SMAMUS</span><span>Hoje só o índice é público. Com a concentração de cada hora, a previsão fica mais precisa.</span></li>
-      <li><b>Aprovar os cuidados e o critério de calor com ar</b><span>Vigilância em Saúde</span><span>Dá respaldo para a orientação que vai para a população e para a rede.</span></li>
-      <li><b>Escolher onde medir fora das seis regiões</b><span>SMAMUS e Saúde</span><span>O Extremo Sul e o Sul são as regiões mais longe de uma estação. A Unidade Móvel pode fazer campanhas nesses pontos.</span></li>
-    </ol>
   </section>
 
   <section id="dados" aria-labelledby="t-dados">

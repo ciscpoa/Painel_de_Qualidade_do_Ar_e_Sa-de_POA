@@ -6,9 +6,8 @@ que fazer em cada faixa.
 
 **Endereço:** https://ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/
 
-**Para gestores:** https://ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/?gestores
-A mesma página, com a comparação entre o índice publicado e o conferido, a análise dos sensores e os
-próximos passos. Não tem senha, só não aparece no endereço comum.
+A página é uma só para todos. Quem quiser mais detalhe escolhe *Conferido* ou *Publicado* na lista das
+estações e no calendário do último ano, e abre *Ver a análise destas leituras* em Quanto dá para confiar.
 
 O painel está em fase de teste. A linha `robots` no começo do `docs/index.html` pede aos buscadores
 que não o mostrem. Apague essa linha quando ele for divulgado.
@@ -38,19 +37,18 @@ vezes por dia. A solução é a mesma daquele painel, um disparo externo.
 
 1. Abra o [token *fine-grained*](https://github.com/settings/personal-access-tokens) que já dispara o
    Painel de Sensação Térmica, na conta dona dos repositórios, e inclua este repositório em *Repository
-   access*. A permissão é a mesma, **Actions: Read and write**. Se preferir, crie um token só para este.
-2. No mesmo agendador (cron-job.org ou o servidor do CISC), copie a tarefa das estações e troque três
-   coisas:
+   access*. A permissão é a mesma, **Actions: Read and write**. Não gere o token de novo, porque isso
+   para o outro painel.
+2. No mesmo agendador (cron-job.org ou o servidor do CISC), copie a tarefa das estações e troque duas
+   coisas. O corpo e os cabeçalhos ficam iguais.
    - o endereço, para
      `https://api.github.com/repos/ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/actions/workflows/atualizar_painel.yml/dispatches`
-   - o corpo do `POST`, para `{"ref":"main"}`
    - o horário, para **uma vez por hora, no minuto 12**
 
-Os cabeçalhos continuam iguais: `Authorization: Bearer TOKEN`, `Accept: application/vnd.github+json`,
-`X-GitHub-Api-Version: 2022-11-28` e `Content-Type: application/json`.
-
-No servidor do CISC, o mesmo pode ser feito com o GitHub CLI no cron (`12 * * * *`):
-`gh workflow run atualizar_painel.yml -R ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA`.
+Para criar a tarefa do zero, o corpo do `POST` é `{"ref":"main"}` e os cabeçalhos são
+`Authorization: Bearer TOKEN`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`
+e `Content-Type: application/json`. No servidor do CISC, o mesmo pode ser feito com o GitHub CLI no cron
+(`12 * * * *`): `gh workflow run atualizar_painel.yml -R ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA`.
 
 Para conferir, abra **Actions**. Deve aparecer uma rodada nova por hora, com o rótulo *Manually run*.
 Enquanto o disparo externo não existir, a agenda do GitHub fica como reserva e o painel pode passar
@@ -58,6 +56,15 @@ horas sem atualizar. Nesse caso ele mesmo avisa, na faixa amarela do topo.
 
 Nunca grave o token no repositório. Para atualizar à mão, abra **Actions**, escolha *Atualizar painel de
 qualidade do ar* e clique em **Run workflow**.
+
+## O que falta antes de divulgar
+
+| Passo | Com quem | Por quê |
+| --- | --- | --- |
+| Verificar os sensores | SMAMUS e empresa que opera a rede | Evita alerta errado no próximo inverno. O ideal é deixar cada compacta ao lado da de referência por algumas semanas |
+| Receber a API da SMAMUS | SMAMUS | Hoje só o índice é público. Com a concentração de cada hora, a previsão fica mais precisa |
+| Aprovar os cuidados e o critério de calor com ar | Vigilância em Saúde | Dá respaldo para a orientação que vai para a população e para a rede |
+| Escolher onde medir fora das seis regiões | SMAMUS e Saúde | O Extremo Sul e o Sul são as regiões mais longe de uma estação. A Unidade Móvel pode fazer campanhas nesses pontos |
 
 ## Leituras em verificação
 

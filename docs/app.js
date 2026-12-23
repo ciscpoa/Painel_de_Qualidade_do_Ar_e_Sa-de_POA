@@ -2,8 +2,6 @@
 /* Página como veio do servidor, guardada antes de qualquer mudança. O botão "Guardar cópia" parte dela. */
 const ORIGINAL = "<!doctype html>\n" + document.documentElement.outerHTML;
 const CONGELADO = JSON.parse(document.getElementById("congelado").textContent);
-/* Com ?gestores no endereço aparecem também a análise dos sensores e os próximos passos. */
-const GESTORES = CONGELADO ? !!CONGELADO.gestores : new URLSearchParams(location.search).has("gestores");
 
 /* ---------- Regras do índice (MMA, orientação técnica de jan/2025) ---------- */
 const CAT = [
@@ -130,7 +128,9 @@ function montaManchete() {
       : boas === n ? `Ar bom nas ${ext(n)} estações${tudo ? "" : " com leitura"}`
       : boas ? `Ar bom em ${ext(boas)} ${todas6()}` : `Nenhuma ${todas6()} está na faixa Boa`;
     partes.push("O maior índice conferido é ", el("strong", {}, String(top.conf)), `, ${em(top)}, na faixa ${pior.nome}, por ${POL[top.qConf].nome}.`);
-    l.filter(e => difere(e) && categoria(e.pub).n !== categoria(e.conf).n).forEach(e => partes.push(` A SMAMUS publica ${e.pub} ${em(e)}, faixa ${categoria(e.pub).nome}, por um ${POL[e.qPub].nome} que está em verificação. `, el("a", { href: "#confianca" }, "Veja por quê"), "."));
+    const dif = l.filter(e => difere(e) && categoria(e.pub).n !== categoria(e.conf).n).sort((a, b) => b.pub - a.pub), ps = [...new Set(dif.map(e => POL[e.qPub].nome))];
+    if (dif.length) partes.push(dif.length === 1 ? ` A SMAMUS publica ${dif[0].pub} ${em(dif[0])}, faixa ${categoria(dif[0].pub).nome}, por um ${ps[0]} que está em verificação. `
+      : ` A SMAMUS publica ${junta(dif.map(e => `${e.pub} (${categoria(e.pub).nome}) ${em(e)}`))}. A diferença vem ${junta(ps.map(p => "do " + p))}, que ${ps.length === 1 ? "está" : "estão"} em verificação. `, el("a", { href: "#confianca" }, "Veja por quê"), ".");
   }
   const am = previsao && previsao.dias[1].pior, faixaAm = am && categoria(am.iqar), arPior = (n && categoria(l[0].conf).n > 1) || (am && faixaAm.n > 1);
   if (am && faixaAm.n > 1) partes.push(" Para amanhã, a previsão é de faixa ", el("strong", {}, faixaAm.nome), `, com índice até ${am.iqar} ${em(am.est)}.`);
@@ -560,12 +560,9 @@ function montaSatExtra() {
     lado.append(el("h3", {}, `Partículas finas ${dif > 5 ? "subiram" : dif < -5 ? "caíram" : "ficaram estáveis"} desde ${a[0]}`),
       el("p", {}, `A média da cidade passou de ${nf(ini, 1)} µg/m³ entre ${a[0]} e ${a[4]} para ${nf(fim, 1)} entre ${a[k - 4]} e ${a[k]}. A Organização Mundial da Saúde recomenda até 5.`), el("p", { class: "ajuda" }, "MP2,5 por ano, em µg/m³, SatPM"), el("div", { class: "graf-area", id: "g-longo" }));
   }
-  const P = (V.pontos || []).filter(e => e.sat != null && e.med != null && estDe(e.id)), comp = P.filter(e => estDe(e.id).tipo === "compacta"), f = V.fundo;
-  if (f || (GESTORES && P.length)) x.push(el("div", {}, el("h3", {}, "Satélite e estações, lado a lado"),
-    f && el("p", {}, `Escondemos uma estação por vez, por um ano, e tentamos adivinhar o MP2,5 dela pelas outras. ${nf(f.media, 1) === nf(f.fundo, 1) ? `A média simples e a média corrigida pelo mapa de satélite erraram o mesmo tanto, ${nf(f.media, 1)} µg/m³.` : `A média simples errou ${nf(f.media, 1)} µg/m³ e a média corrigida pelo mapa de satélite errou ${nf(f.fundo, 1)}.`} ${f.fundo < f.media - .1 ? "O mapa ajuda." : "O mapa não melhora a conta, então as regiões sem estação seguem com a média simples."}`),
-    GESTORES && comp.length > 2 && el("p", {}, `Nas compactas, o satélite dá ${nf(media(comp.map(e => e.sat)), 1)} µg/m³ em média e as estações mediram ${nf(media(comp.map(e => e.med)), 1)} no último ano. Os anos comparados não são os mesmos, mas a diferença é mais um motivo para comparar as compactas lado a lado com a de referência.`)));
-  if (GESTORES && P.length) x.push(el("div", { class: "rolagem" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "MP2,5 em µg/m³"), el("th", { class: "n" }, `Satélite, ${SAT && SAT.pm25 ? SAT.pm25.rotulo : "longo prazo"}`), el("th", { class: "n" }, "Estação, último ano"))),
-    el("tbody", {}, P.map(e => el("tr", {}, el("td", {}, estDe(e.id).nome), el("td", { class: "n" }, nf(e.sat, 1)), el("td", { class: "n" }, nf(e.med, 1))))))));
+  const f = V.fundo;
+  if (f) x.push(el("div", {}, el("h3", {}, "O mapa do satélite ajuda onde não há estação?"),
+    el("p", {}, `Escondemos uma estação por vez, por um ano, e tentamos adivinhar o MP2,5 dela pelas outras. ${nf(f.media, 1) === nf(f.fundo, 1) ? `A média simples e a média corrigida pelo mapa de satélite erraram o mesmo tanto, ${nf(f.media, 1)} µg/m³.` : `A média simples errou ${nf(f.media, 1)} µg/m³ e a média corrigida pelo mapa de satélite errou ${nf(f.fundo, 1)}.`} ${f.fundo < f.media - .1 ? "O mapa ajuda." : "O mapa não melhora a conta, então as regiões sem estação seguem com a média simples."}`)));
   $("#sat-extra").replaceChildren(...x);
   if (S && S.v.length > 5) serie("#g-longo", { v: S.v, min: 0, marca: S.v.length - 1, rotulo: nf(S.v[S.v.length - 1], 1), refs: [{ v: 5, t: "OMS recomenda até 5" }], eixo: S.anos.flatMap((q, i) => q % 5 === 0 || i === S.anos.length - 1 ? [[i, String(q)]] : []), desc: "MP2,5 médio por ano em Porto Alegre, pelo SatPM.", dica: i => [el("div", { class: "t" }, String(S.anos[i])), el("div", {}, el("strong", {}, `${nf(S.v[i], 1)} µg/m³`))] });
 }
@@ -576,19 +573,18 @@ function montaSatelite() {
 
 /* ---------- 5. O último ano ---------- */
 const diaAno = d => somaDias(ANO.d0, d), idsAno = () => EST.map(e => e.id).filter(id => ANO.conf[id]);
-let anoEst = "pior", anoDia = null;
+let anoEst = "pior", anoTipo = "conf", anoDia = null;
 const doAno = (tipo, d) => anoEst === "pior" ? idsAno().reduce((a, id) => { const v = ANO[tipo][id][d]; return v != null && (a == null || v > a.v) ? { v, e: estDe(id) } : a; }, null) : ANO[tipo][anoEst][d] == null ? null : { v: ANO[tipo][anoEst][d], e: estDe(anoEst) };
 function contaAno(tipo) { const c = [0, 0, 0, 0, 0, 0]; for (let d = 0; d < ANO.n; d++) { const q = doAno(tipo, d); c[q ? categoria(q.v).n : 0]++; } return c; }
 /* "26 a 28/06", ou "28/02 a 01/03" quando muda o mês */
 const periodo = (a, b) => a === b ? ddmm(diaAno(a)) : diaAno(a).slice(5, 7) === diaAno(b).slice(5, 7) ? `${+diaAno(a).slice(8)} ${b - a === 1 ? "e" : "a"} ${ddmm(diaAno(b))}` : `${ddmm(diaAno(a))} a ${ddmm(diaAno(b))}`;
 function montaAno() {
   const sec = $("#ano"); sec.hidden = !ANO; if (!ANO) return;
-  const cp = contaAno("pub"), cc = contaAno("conf"), ruim = c => c[3] + c[4] + c[5], onde = anoEst === "pior" ? "No último ano" : `No último ano ${em(estDe(anoEst))}`;
-  $("#t-ano").textContent = !GESTORES || ruim(cp) === ruim(cc) ? `${onde}, ${ruim(cc) ? `${dias_(ruim(cc))} com ar Ruim ou pior` : "nenhum dia com ar Ruim"}` : `${onde}, ${dias_(ruim(cp))} com ar Ruim viram ${ruim(cc)} depois de conferir os sensores`;
-  $("#ano-apoio").textContent = `Cada quadrado é um dia, de ${ddmma(ANO.d0)} a ${ddmma(diaAno(ANO.n - 1))}. ` + (GESTORES ? "Em cima está o índice que a SMAMUS publicou. Embaixo está o mesmo ano sem as leituras que estão em verificação." : "O índice é o maior do dia, sem as leituras que estão em verificação.");
-  const resumo = c => [el("b", {}, dias_(ruim(c))), ` ${anoEst === "pior" ? "com alguma estação em" : "em"} Ruim ou pior e `, el("b", {}, dias_(c[2])), " em Moderada", c[0] ? `. ${maius(dias_(c[0]))} sem dado` : ""];
-  if (GESTORES) desenhaCal("#cal-pub", "pub", "Publicado pela SMAMUS", resumo(cp));
-  desenhaCal("#cal-conf", "conf", GESTORES ? "Conferido, sem as leituras em verificação" : "Índice conferido", resumo(cc));
+  const pub = anoTipo === "pub", c = contaAno(anoTipo), ruins = c[3] + c[4] + c[5], onde = anoEst === "pior" ? "No último ano" : `No último ano ${em(estDe(anoEst))}`;
+  $$("#seg-ano button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ano === anoTipo)));
+  $("#t-ano").textContent = `${onde}, ${ruins ? `${dias_(ruins)} com ar Ruim ou pior` : "nenhum dia com ar Ruim"}${pub ? " no índice publicado" : ""}`;
+  $("#ano-apoio").textContent = `Cada quadrado é um dia, de ${ddmma(ANO.d0)} a ${ddmma(diaAno(ANO.n - 1))}. O índice é o maior do dia, ${pub ? "como a SMAMUS publicou, com as leituras que estão em verificação" : "sem as leituras que estão em verificação"}.`;
+  desenhaCal("#cal", anoTipo, pub ? "Índice publicado pela SMAMUS" : "Índice conferido", [el("b", {}, dias_(ruins)), ` ${anoEst === "pior" ? "com alguma estação em" : "em"} Ruim ou pior e `, el("b", {}, dias_(c[2])), " em Moderada", c[0] ? `. ${maius(dias_(c[0]))} sem dado` : ""]);
   $("#leg-cal").replaceChildren(...[...CAT.map(c => ["cd" + c.n, c.nome]), ["cd0", "Sem dado"]].map(([k, t]) => { const s = sv("svg", { viewBox: "0 0 18 13", "aria-hidden": "true" }); s.append(sv("rect", { x: 1, y: 1, width: 16, height: 11, rx: 2, class: k })); return el("span", {}, s, t); }));
   montaEpisodios();
 }
@@ -602,9 +598,11 @@ function montaEpisodios() {
   }
   const porEst = ids.map(id => [id, picos.filter(q => q.id === id)]).filter(q => q[1].length);
   $("#sobra").replaceChildren(
+    ...(anoTipo === "pub" ? [el("p", { class: "ajuda" }, "Os episódios e os picos abaixo são contados pelo índice conferido.")] : []),
     el("div", {}, el("h3", {}, "Episódios que atingiram a cidade"), el("p", {}, ep.length ? `Em ${ep.length === 1 ? "uma ocasião" : `${ext(ep.length)} ocasiões`}, ao menos metade das estações saiu da faixa Boa no mesmo dia, em ${junta(ep.map(q => periodo(...q)))}. O maior índice foi ${topo.v}, em ${ddmm(diaAno(topo.d))}, ${em(estDe(topo.id))}.` : "Nenhum dia do último ano teve metade das estações fora da faixa Boa.")),
     picos.length > 0 && el("div", {}, el("h3", {}, "Picos de uma estação só"), el("p", {}, `${maius(dias_(picos.length))} em Ruim ou pior ${picos.length === 1 ? "veio" : "vieram"} de uma estação, com as outras na faixa Boa. ${porEst.map(([id, l]) => `${maius(em(estDe(id)))}, em ${junta(l.map(q => ddmm(diaAno(q.d))))}`).join(". ")}. Pode ser algo local ou do sensor.`)));
 }
+const NOME_TIPO = { conf: "Conferido", pub: "Publicado" };
 function desenhaCal(alvo, tipo, titulo, resumo) {
   const cx = $(alvo), W = Math.max(280, cx.clientWidth || cx.parentElement.clientWidth), m = { l: W < 620 ? 0 : 34, t: 20 }, nc = Math.ceil(ANO.n / 7), cw = (W - m.l) / nc, ch = W < 620 ? 13 : 17, H = m.t + ch * 7 + 1, vao = cw < 9 ? .8 : 2, sem0 = new Date(ANO.d0 + "T12:00:00Z").getUTCDay();
   const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, height: H, tabindex: 0, role: "img", "aria-label": `${titulo}. Um quadrado por dia. Use as setas para percorrer os dias.` });
@@ -618,7 +616,9 @@ function desenhaCal(alvo, tipo, titulo, resumo) {
   const vai = (d, cxp, cyp) => {
     anoDia = d = Math.max(0, Math.min(ANO.n - 1, d)); const x = m.l + Math.floor(d / 7) * cw, y = m.t + (d % 7) * ch; alvoR.setAttribute("x", x); alvoR.setAttribute("y", y); alvoR.setAttribute("visibility", "visible");
     const r = s.getBoundingClientRect(), iso = diaAno(d), ln = (t, nome) => { const q = doAno(t, d); return el("div", {}, `${nome} `, el("strong", {}, q ? `${q.v}, ${categoria(q.v).nome}` : "sem dado"), q && anoEst === "pior" ? `, ${em(q.e)}` : ""); };
-    mostraDica(cxp ?? r.left + x * r.width / W, cyp ?? r.top + y, el("div", { class: "t" }, `${semana(iso)}, ${ddmma(iso)}`), GESTORES && ln("pub", "Publicado"), ln("conf", GESTORES ? "Conferido" : "Índice"));
+    /* O outro índice só aparece no dia em que os dois não são iguais. */
+    const outro = tipo === "conf" ? "pub" : "conf", v = k => (doAno(k, d) || {}).v, igual = v(tipo) === v(outro);
+    mostraDica(cxp ?? r.left + x * r.width / W, cyp ?? r.top + y, el("div", { class: "t" }, `${semana(iso)}, ${ddmma(iso)}`), ln(tipo, igual ? "Índice" : NOME_TIPO[tipo]), !igual && ln(outro, NOME_TIPO[outro]));
   };
   const sai = () => { alvoR.setAttribute("visibility", "hidden"); escondeDica(); };
   const move = ev => { const r = s.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width - m.l, py = (ev.clientY - r.top) * H / r.height - m.t, d = Math.floor(px / cw) * 7 + Math.floor(py / ch); if (px < 0 || py < 0 || py >= ch * 7 || d >= ANO.n) sai(); else vai(d, ev.clientX, ev.clientY); };
@@ -641,7 +641,10 @@ function linhas(alvo, a, b, dia, ref, un) {
   [[b, "var(--ajus)"], [a, "var(--med)"]].forEach(([q, cor]) => {
     s.append(sv("path", { d: traco(q.v), fill: "none", stroke: cor, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
     const k = q === a ? a.v.reduce((z, v, i) => v != null && v > (a.v[z] ?? -1) ? i : z, 0) : q.rot, lg = mede(q.nome, "750 14px"), xr = Math.min(W - m.r - lg / 2, Math.max(m.l + lg / 2, x(k)));
-    s.append(sv("text", { class: "pico", x: xr, y: q === a ? Math.max(14, y(q.v[k]) - 10) : y(Math.max(...validos(q.v.slice(Math.max(0, k - 5), k + 6)))) - 9, "text-anchor": "middle" }, q.nome));
+    let yr = q === a ? Math.max(14, y(q.v[k]) - 10) : y(Math.max(...validos(q.v.slice(Math.max(0, k - 5), k + 6)))) - 9;
+    /* No celular o nome da linha encosta no texto do limite. Aí ele sobe um pouco. */
+    if (ref && xr + lg / 2 > W - m.r - 4 - mede(ref.t, "400 12.5px") && Math.abs(yr - y(ref.v) + 6) < 16) yr = Math.max(14, y(ref.v) - 22);
+    s.append(sv("text", { class: "pico", x: xr, y: yr, "text-anchor": "middle" }, q.nome));
   });
   const guia = sv("line", { y1: m.t, y2: H - m.b, stroke: "var(--tinta2)", visibility: "hidden" }); s.append(guia); let at = 0;
   const vai = (i, px, py) => { at = i = Math.max(0, Math.min(N - 1, i)); guia.setAttribute("x1", x(i)); guia.setAttribute("x2", x(i)); guia.setAttribute("visibility", "visible"); const r = s.getBoundingClientRect(), ln = (q, cl) => q.v[i] != null && el("div", { class: "l" }, el("i", { class: cl }), el("strong", {}, nf(q.v[i], 1) + (un ? " " + un : "")), minus(q.nome)); mostraDica(px ?? r.left + x(i), py ?? r.top + 60, el("div", { class: "t" }, `Semana de ${ddmma(sem(i))}`), ln(a, "med"), ln(b, "ajus")); };
@@ -650,16 +653,29 @@ function linhas(alvo, a, b, dia, ref, un) {
   s.addEventListener("keydown", ev => { const q = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (q) { ev.preventDefault(); vai(at + q); } });
   cx.replaceChildren(s);
 }
+/* Cada análise sai da página sozinha quando a leitura sai da lista de verificação. Os gráficos precisam da largura, por isso só com a caixa aberta. */
+function montaAnalise() {
+  const V = VALID || {}, S = V.semanas, tem = (p, id) => AR.verificacao.some(v => v.pol === p && v.est.includes(id)), cx = $("#caixa-verif");
+  const so2 = !!S && EST.some(e => e.tipo === "compacta" && tem("so2", e.id)), mp25 = !!S && tem("mp25", "movel");
+  cx.hidden = !so2 && !mp25; $("#verif-so2").hidden = !so2; $("#verif-mp25").hidden = !mp25; if (cx.hidden || !cx.open) return;
+  if (so2) linhas("#g-so2", { v: S.so2_comp, nome: "Média das compactas" }, { v: S.so2_movel, nome: "Unidade Móvel", rot: 30 }, "2026-03-17", { v: 80, t: "Ruim acima de 80" }, "");
+  if (mp25) linhas("#g-mp25", { v: S.mp25_movel, nome: "Unidade Móvel" }, { v: S.mp25_comp, nome: "Média das compactas", rot: 40 }, "2026-02-10", null, "µg/m³");
+  const P = (V.pontos || []).filter(e => e.sat != null && e.med != null && estDe(e.id)), comp = P.filter(e => estDe(e.id).tipo === "compacta");
+  const temSat = comp.length > 2;
+  $("#verif-sat").replaceChildren(...[
+    el("div", {}, temSat && el("h3", {}, "Satélite e estações, lado a lado"),
+      temSat && el("p", {}, `Nas compactas, o satélite dá ${nf(media(comp.map(e => e.sat)), 1)} µg/m³ de MP2,5 em média e as estações mediram ${nf(media(comp.map(e => e.med)), 1)} no último ano. Os anos comparados não são os mesmos, mas a diferença também pede verificação.`),
+      el("p", {}, "A Unidade Móvel é a estação de referência da rede. Só colocando as compactas ao lado dela dá para saber qual leitura está certa.")),
+    temSat && el("div", { class: "rolagem" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "MP2,5 em µg/m³"), el("th", { class: "n" }, `Satélite, ${SAT && SAT.pm25 ? SAT.pm25.rotulo : "longo prazo"}`), el("th", { class: "n" }, "Estação, último ano"))),
+      el("tbody", {}, P.map(e => el("tr", {}, el("td", {}, estDe(e.id).nome), el("td", { class: "n" }, nf(e.sat, 1)), el("td", { class: "n" }, nf(e.med, 1)))))))].filter(Boolean));
+}
 function montaConfianca() {
-  const V = VALID || {}, T = V.regioes, S = V.semanas, itens = AR.verificacao, nomes = l => l.length === EST.filter(e => e.tipo === "compacta").length && l.every(id => estDe(id) && estDe(id).tipo === "compacta") ? `As ${ext(l.length)} estações compactas` : junta(l.map(id => (estDe(id) || { nome: id }).nome));
+  const V = VALID || {}, T = V.regioes, itens = AR.verificacao, nomes = l => l.length === EST.filter(e => e.tipo === "compacta").length && l.every(id => estDe(id) && estDe(id).tipo === "compacta") ? `As ${ext(l.length)} estações compactas` : junta(l.map(id => (estDe(id) || { nome: id }).nome));
   $("#conf-apoio").textContent = itens.length ? "Algumas leituras não combinam com o resto da rede. Elas ficam fora do índice conferido até serem verificadas com a SMAMUS." : "Nenhuma leitura está em verificação agora.";
   $("#verif-tab").hidden = !itens.length;
   if (itens.length) $("#verif-tab").replaceChildren(el("table", { class: "fontes" }, el("thead", {}, el("tr", {}, ["Leitura", "Onde", "Quando", "Por quê"].map(t => el("th", {}, t)))),
     el("tbody", {}, itens.map(v => el("tr", {}, el("td", {}, el("strong", {}, POL[v.pol].nome)), el("td", {}, nomes(v.est)), el("td", {}, "Desde " + ddmma(v.desde)), el("td", {}, v.motivo))))));
-  if (GESTORES && S) {
-    linhas("#g-so2", { v: S.so2_comp, nome: "Média das compactas" }, { v: S.so2_movel, nome: "Unidade Móvel", rot: 30 }, "2026-03-17", { v: 80, t: "Ruim acima de 80" }, "");
-    linhas("#g-mp25", { v: S.mp25_movel, nome: "Unidade Móvel" }, { v: S.mp25_comp, nome: "Média das compactas", rot: 40 }, "2026-02-10", null, "µg/m³");
-  }
+  montaAnalise();
   $("#estim-1").textContent = T ? `Testamos escondendo uma estação por vez, hora a hora, de ${ddmma(T.de)} a ${ddmma(T.ate)}. A média das outras errou ${nf(T.erro, T.erro % 1 ? 1 : 0)} pontos do índice, em média, e acertou a faixa em ${nf(T.mesma)}% das horas.` : "";
   $("#estim-2").textContent = T ? `O ponto fraco são os episódios de um lugar só. Quando a estação escondida saiu da faixa Boa, a média das outras percebeu em ${nf(T.pega)}% das horas.` : "";
   $("#estim-3").textContent = `As estações cobrem ${nf(AR.cobertura)}% da área da cidade, considerando os 2 km de alcance que a SMAMUS informa.`;
@@ -684,7 +700,6 @@ const escuro = () => raiz.dataset.theme ? raiz.dataset.theme === "dark" : mq.mat
 const rotTema = () => { btTema.textContent = escuro() ? "Tema claro" : "Tema escuro"; if (AR) montaSatMapa(); };
 btTema.addEventListener("click", () => { raiz.dataset.theme = escuro() ? "light" : "dark"; rotTema(); });
 mq.addEventListener("change", rotTema); rotTema();
-$$("[data-gestores]").forEach(e => { e.hidden = !GESTORES; });
 
 /* Junta página, estilo, fontes, imagens e os dados deste momento em um arquivo só, que abre sem internet. */
 async function guardaCopia() {
@@ -695,7 +710,7 @@ async function guardaCopia() {
     let css = await (await pega("estilo.css")).text(), html = ORIGINAL; const js = await (await pega("app.js")).text();
     for (const u of new Set([...css.matchAll(/url\("(fonts\/[^"]+)"\)/g)].map(m => m[1]))) css = css.split(u).join(await embute(u));
     for (const u of new Set([...html.matchAll(/(?:src|href)="(img\/[^"]+)"/g)].map(m => m[1]))) html = html.split(`"${u}"`).join(`"${await embute(u)}"`);
-    const estado = JSON.stringify({ quando: q, gestores: GESTORES, ar: AR, mapa: MAPA, ano: ANO, sat: SAT, diario: DIARIO, valid: VALID, previsao: brutoAr, calor, calorReg }).replace(/</g, "\\u003c");
+    const estado = JSON.stringify({ quando: q, ar: AR, mapa: MAPA, ano: ANO, sat: SAT, diario: DIARIO, valid: VALID, previsao: brutoAr, calor, calorReg }).replace(/</g, "\\u003c");
     html = html.replace(/<link rel="stylesheet" href="estilo\.css">/, () => `<style>\n${css}\n</style>`)
       .replace(/(<script id="congelado" type="application\/json">)[\s\S]*?(<\/script>)/, (_, a, z) => a + estado + z)
       .replace(/<script src="app\.js"><\/script>/, () => `<script>\n${js}\n<\/script>`);
@@ -749,12 +764,14 @@ function iniciaCopia() {
 }
 
 $("#sel-ano").addEventListener("change", ev => { anoEst = ev.target.value; montaAno(); });
+$$("#seg-ano button").forEach(b => b.addEventListener("click", () => { anoTipo = b.dataset.ano; montaAno(); }));
 $$("#seg-modo button").forEach(b => b.addEventListener("click", () => { modo = b.dataset.modo; montaLista(); montaDetalhe(); }));
 $$("#seg-mapa button").forEach(b => b.addEventListener("click", () => { noMapa = b.dataset.mapa; montaMapa(); }));
 $$("#seg-sat button").forEach(b => b.addEventListener("click", () => { noSat = b.dataset.sat; montaSatMapa(); }));
 $("#sel-est").addEventListener("change", ev => { estGraf = ev.target.value; montaGrafico(); });
 $("#btn-tabela").addEventListener("click", () => { emTabela = !emTabela; montaGrafico(); });
 $("#caixa-graf").addEventListener("toggle", ev => { if (ev.target.open) montaGrafico(); });
+$("#caixa-verif").addEventListener("toggle", ev => { if (ev.target.open) montaAnalise(); });
 $("#guardar").addEventListener("click", guardaCopia);
 let larg = $("main").clientWidth;
 new ResizeObserver(() => { const w = $("main").clientWidth; if (!AR || Math.abs(w - larg) < 2) { larg = AR ? larg : w; return; } larg = w; [montaSatelite, montaAno, montaConfianca].forEach(f => seguro("largura", f)); if (previsao && !emTabela && $("#caixa-graf").open) montaGrafico(); }).observe($("main"));
