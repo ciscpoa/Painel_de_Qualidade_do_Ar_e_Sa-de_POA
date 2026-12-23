@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import os
 import sys
 
-from ar import cams, calor, helper, historico, rede, smamus
+from ar import cams, calor, helper, historico, rede, smamus, vento
 from ar.config import (ESTACOES, FUSO, HORAS_LEITURA_ANTIGA, HORAS_NA_PAGINA, PASTA_PAGINA, POLUENTES, URL_HELPER)
 from ar.mapa import Mapa
 from ar.verificacao import Verificacao
@@ -122,6 +122,7 @@ def main() -> int:
 
     previsao = tenta("Previsão do ar, CAMS pelo Open-Meteo", cams.coleta)
     quente = tenta("Calor, Painel de Sensação Térmica", calor.coleta)
+    sopro = tenta("Vento que espalha o ar, ECMWF pelo Open-Meteo", vento.coleta)
     carimbo = agora.strftime("%Y-%m-%dT%H:%M")
     rede.grava_json(SAIDA, {
         "atualizado_em": carimbo,
@@ -132,6 +133,7 @@ def main() -> int:
         "verificacao": ver.ativos(historico.somar_horas(inicio, n_horas - 1)),
         "historico": {"t0": inicio, "n": n_horas, "series": sers},
         "cams": {"buscado_em": carimbo, **previsao} if previsao else antes.get("cams"),
+        "vento": {"buscado_em": carimbo, "dias": sopro} if sopro else antes.get("vento"),
         "calor": quente[0] if quente else antes.get("calor"),
         "calorReg": quente[1] if quente else antes.get("calorReg"),
     })

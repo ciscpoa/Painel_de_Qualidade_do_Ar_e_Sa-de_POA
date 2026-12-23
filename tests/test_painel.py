@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 import atualizar_ar
-from ar import calor, helper, historico, iqar, queimadas, smamus
+from ar import calor, helper, historico, iqar, queimadas, smamus, testes_do_ano, vento
 from ar.config import ESTACOES
 from ar.mapa import Mapa
 from ar.verificacao import Verificacao
@@ -142,3 +142,32 @@ def test_horas_do_calor_para_o_melhor_horario():
     assert r["t0"] == "2026-12-23T00:00" and len(r["s"]) == calor.HORAS and r["s"][0] == 30.0 and r["uv"][0] is None and r["rj"][0] == 42
     assert r["ch"][:2] == [2.0, 1.5]
     assert calor.horas({}) is None and calor.horas({"horario": {"tempo": h["tempo"][:5], "sensacao": [1] * 5}}) is None
+
+
+def test_vento_que_espalha_por_dia():
+    h = {"time": [f"2026-12-{23 + i // 24}T{i % 24:02d}:00" for i in range(72)], "boundary_layer_height": [200.0] * 24 + [1000.0] * 24 + [None] * 24, "wind_speed_10m": [2.0] * 24 + [3.0] * 48}
+    assert vento.por_dia(h) == [{"d": "2026-12-23", "v": 400, "n": 1}, {"d": "2026-12-24", "v": 3000, "n": 3}]
+    with pytest.raises(ValueError):
+        vento.por_dia({})
+
+
+def test_correcao_do_ozonio_nao_dispara_com_cams_quase_zero():
+    """Em 20/05/2026 o CAMS previu 0,1 de ozônio às 5h. A média das razões de cada dia dava 35 vezes e a previsão ia ao teto."""
+    o, m = np.full(24 * 6, 20.0), np.full(24 * 6, 25.0)
+    m[24 * 2 + 5] = 0.1
+    f = testes_do_ano._corrige("o3", o, m, range(1, 5))
+    assert np.isnan(f[24 * 2]) and f[24 * 5 + 4] == pytest.approx(20) and f[24 * 5 + 5] == pytest.approx(25 * 80 / 75.1)
+    assert testes_do_ano._corrige("mp25", o, m, range(1, 5))[24 * 5 + 5] == pytest.approx(25 + (80 - 75.1) / 4)
+
+
+def test_margem_e_vento_por_poluente():
+    n, rng = 24 * 60, np.random.default_rng(1)
+    c = {e: {p: rng.integers(10, 30, n).astype(float) for p in ("mp25", "mp10", "o3", "no2", "so2", "co")} for e in ESTACOES}
+    m = testes_do_ano.testa_margem(c, {p: np.full(n, 12.0) for p in ("o3", "mp25", "mp10", "no2")})
+    assert m["n"] > 50 and m["hoje"][0] <= m["hoje"][1] and m["amanha"][0] <= m["amanha"][1]
+    # Vento norte em dias alternados, com o SO2 no dobro nesses dias.
+    norte = np.repeat(np.arange(60) % 2 == 0, 24)
+    for e in ESTACOES:
+        c[e]["so2"] = np.where(norte, 40.0, 20.0)
+    r = testes_do_ano.por_vento(c, np.zeros(n), np.where(norte, -3.0, 3.0))
+    assert r["dias"] == [30, 0, 0, 0, 30, 0, 0, 0] and r["rel"]["so2"][0] > 25 and r["rel"]["so2"][4] < -25 and r["rel"]["so2"][2] is None

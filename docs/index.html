@@ -76,9 +76,10 @@
 
   <section id="dias" aria-labelledby="t-dias">
     <div class="cab-secao"><h2 id="t-dias">Próximos 5 dias, ar e calor lado a lado</h2>
-      <p>O ar tem índice só hoje e amanhã, porque a regra europeia de previsão vale para 48 horas. O número é o maior do dia, na estação com o ar pior. Depois aparece a tendência.</p></div>
+      <p>O ar tem índice só hoje e amanhã, porque a regra europeia de previsão vale para 48 horas. O número é o maior do dia, na estação com o ar pior, e a margem cobriu oito de cada dez dias do último ano. Depois aparece a tendência.</p></div>
     <div class="estado" id="estado" role="status"><p>Buscando a previsão do ar.</p></div>
     <ol class="dias" id="grade-dias"></ol>
+    <p class="parado" id="parado" hidden></p>
     <div class="juntos" id="juntos" hidden></div>
     <details class="painel abre" id="caixa-graf" hidden><summary>Ver a previsão hora a hora, por estação</summary>
       <figure class="grafico">
@@ -117,13 +118,15 @@
         <div id="caixa-fogo" hidden><p class="ajuda" id="g-fogo-t">Áreas com fogo no Rio Grande do Sul, por dia</p><div class="graf-area" id="g-fogo"></div></div>
       </div>
     </div>
-    <div class="sat" id="sat-mapas" hidden>
+    <details class="painel abre" id="caixa-sat" hidden><summary>Ver onde o ar costuma ser pior, no mapa do satélite</summary><div class="corpo">
+    <div class="sat" id="sat-mapas">
       <figure class="painel"><div class="lado mapa-topo"><div><h3 id="sat-rot"></h3><p class="ajuda" id="sat-ajuda"></p></div>
         <div class="seg p" id="seg-sat" role="group" aria-label="O que o mapa de satélite mostra"><button type="button" data-sat="mp25" aria-pressed="true">MP2,5</button><button type="button" data-sat="no2" aria-pressed="false">NO₂</button></div></div>
         <div class="mapa-caixa" id="sat-mapa"></div><div class="rampa" id="sat-rampa"></div></figure>
       <div><h3 id="sat-reg-t"></h3><p class="ajuda" id="sat-reg-a"></p><ul class="dists" id="sat-reg"></ul><div class="sat-longo" id="sat-longo"></div></div>
     </div>
     <div class="sat2" id="sat-extra"></div>
+    </div></details>
   </section>
 
   <section id="ano" aria-labelledby="t-ano">
@@ -136,6 +139,11 @@
       <div class="leg-cal" id="leg-cal"></div>
       <div class="sobra" id="sobra"></div>
     </div>
+    <details class="painel abre" id="caixa-ventos" hidden><summary>Ver com que vento cada poluente sobe</summary><div class="corpo">
+      <p class="texto">Cada gráfico mostra quanto o poluente ficou acima ou abaixo do normal, conforme o lado de onde o vento veio no dia. O círculo tracejado é o normal. A pétala que passa dele é poluição acima do normal.</p>
+      <div class="rosas" id="rosas"></div>
+      <p class="ajuda">Isso aponta um lado para investigar e não prova a origem, porque o vento muda junto com a temperatura e a chuva. O SO₂ inclui as leituras que estão em verificação.</p>
+      <div class="rolagem" id="tab-ventos"></div></div></details>
   </section>
 
   <section id="confianca" aria-labelledby="t-conf">

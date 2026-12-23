@@ -421,7 +421,7 @@ function mudaEscolha() { lembra(); [["o que fazer", montaHoje], ["melhor horári
 /* ---------- 2. Próximos dias ---------- */
 const URL_AR = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-30.03&longitude=-51.23&hourly=pm2_5,pm10,ozone,nitrogen_dioxide,aerosol_optical_depth&timezone=America%2FSao_Paulo&past_days=5&forecast_days=5";
 const URL_CALOR = PAINEL_CALOR + "dados/previsao.json", URL_REG = PAINEL_CALOR + "dados/estacoes.json";
-const PREV = ["o3", "mp25", "mp10", "no2"], JAN = { o3: 8, mp25: 24, mp10: 24, no2: 1 };
+const PREV = ["o3", "mp25", "mp10", "no2"], JAN = { o3: 8, mp25: 24, mp10: 24, no2: 1 }, ANCORA = 24, HORAS_ANCORA = 8;
 
 async function busca(url, ms) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
@@ -480,7 +480,12 @@ function calcula(s, agora) {
   const base = agora.slice(0, 10), iM = new Map(s.hora.map((t, i) => [t, i])), iA = iM.get(agora), i0 = iM.get(base + "T00:00");
   if (iA == null || i0 == null || !iM.has(somaHoras(agora, 24))) throw new Error("a previsão não cobre a hora atual");
   const mod = Object.fromEntries(PREV.map(p => [p, s[p].map((_, i) => movel(s[p], i, JAN[p]))])), ajus = {};
-  EST.forEach(e => { ajus[e.id] = {}; PREV.forEach(p => { const f = fatores(e.id, p, mod, iM, base); ajus[e.id][p] = s.hora.map((t, i) => i >= i0 && i <= iA + 48 ? aplica(p, mod[p][i], f[+t.slice(11, 13)]) : null); }); });
+  EST.forEach(e => { ajus[e.id] = {}; PREV.forEach(p => {
+    const f = fatores(e.id, p, mod, iM, base), regra = i => aplica(p, mod[p][i], f[+s.hora[i].slice(11, 13)]); let u = -1, dif = 0;
+    /* A média de 24 horas das partículas não salta de uma hora para a outra. A previsão parte da última leitura e volta à regra aos poucos. */
+    if (JAN[p] === 24) for (let i = iA; i > iA - HORAS_ANCORA && u < 0; i--) { const o = concDe(p, medido(e.id, p, s.hora[i])), r = o == null ? null : regra(i); if (r != null) { u = i; dif = o - r; } }
+    ajus[e.id][p] = s.hora.map((t, i) => { if (i < i0 || i > iA + 48) return null; const r = regra(i); return r == null || u < 0 || i < u ? r : Math.max(0, r + dif * Math.exp((u - i) / ANCORA)); });
+  }); });
   const horas = d => s.hora.flatMap((t, i) => t.startsWith(d) ? [i] : []);
   /* Índice do dia em cada estação, o maior valor hora a hora. A hora já medida vale mais que a prevista. */
   const doDia = (e, d) => {
@@ -507,16 +512,23 @@ function medidoNoDia(d) {
   return l.length ? l.reduce((a, x) => x.iqar > a.iqar ? x : a) : null;
 }
 
+/* Margem que cobriu oito de cada dez dias do último ano. Hoje ela não desce abaixo do que já foi medido. */
+function margemDe(n, i) {
+  const M = VALID && VALID.margem, q = M && previsao && previsao.ajustou && (n === 0 ? M.hoje : n === 1 ? M.amanha : null); if (!q) return null;
+  const a = Math.max(n ? 0 : (medidoNoDia(hojeISO()) || { iqar: 0 }).iqar, i + q[0]), b = i + q[1]; return b - a >= 4 ? [a, b] : null;
+}
+/* Quanto o vento espalha a poluição no dia, pela previsão do ECMWF. */
+const SOPRO = { 1: "vento espalha pouco", 2: "vento espalha em parte", 3: "vento espalha bem" }, sopro = d => AR.vento && AR.vento.dias.find(x => x.d === d) || null;
 const DIR = { "1": ["↑", "sobe", "sobem"], "0": ["→", "estável", "estáveis"], "-1": ["↓", "cai", "caem"] };
 function celulaAr(d) {
-  const k = d.pior || (d.data === hojeISO() ? medidoNoDia(d.data) : null);
+  const k = d.pior || (d.data === hojeISO() ? medidoNoDia(d.data) : null), s = sopro(d.data), v = s && el("span", { class: "ln" }, SOPRO[s.n]);
   if (k) {
-    const c = categoria(k.iqar);
-    return el("div", { class: "cel f" + c.n }, el("span", { class: "vh" }, "Ar: "), el("b", {}, c.nome), el("span", { class: "ln" }, `índice até\u00a0${k.iqar}, ${POL[k.quem].nome}`), el("span", { class: "ln" }, d.pior ? em(k.est) : `medido até ${horaMin(ULTIMA)}`));
+    const c = categoria(k.iqar), mg = d.pior && margemDe(d.n, k.iqar);
+    return el("div", { class: "cel f" + c.n }, el("span", { class: "vh" }, "Ar: "), el("b", {}, c.nome), el("span", { class: "ln" }, `índice até\u00a0${k.iqar}, ${POL[k.quem].nome}`), mg && el("span", { class: "ln" }, `pode ir de ${mg[0]} a\u00a0${mg[1]}`), el("span", { class: "ln" }, d.pior ? em(k.est) : `medido até ${horaMin(ULTIMA)}`), v);
   }
   const t = d.tend, txt = (v, nome, j) => v == null ? null : `${DIR[v][0]} ${nome} ${DIR[v][j]}`;
-  if (!t || (t.o3 == null && t.mp25 == null)) return el("div", { class: "cel tend" }, el("span", { class: "vh" }, "Ar: "), el("b", {}, previsao ? (d.n ? "Sem dado" : "Sem índice") : "Sem previsão"), el("span", { class: "ln" }, !previsao ? "a previsão não respondeu" : d.n ? "a previsão não chega a este dia" : "falta histórico das estações"));
-  return el("div", { class: "cel tend" }, el("span", { class: "vh" }, "Ar, tendência: "), el("b", {}, txt(t.o3, "Ozônio", 1) || txt(t.mp25, "Partículas", 2)), t.o3 != null && t.mp25 != null && el("span", { class: "ln" }, txt(t.mp25, "Partículas", 2)), el("span", { class: "ln" }, "frente a hoje"));
+  if (!t || (t.o3 == null && t.mp25 == null)) return el("div", { class: "cel tend" }, el("span", { class: "vh" }, "Ar: "), el("b", {}, previsao ? (d.n ? "Sem dado" : "Sem índice") : "Sem previsão"), el("span", { class: "ln" }, !previsao ? "a previsão não respondeu" : d.n ? "a previsão não chega a este dia" : "falta histórico das estações"), v);
+  return el("div", { class: "cel tend" }, el("span", { class: "vh" }, "Ar, tendência: "), el("b", {}, txt(t.o3, "Ozônio", 1) || txt(t.mp25, "Partículas", 2)), t.o3 != null && t.mp25 != null && el("span", { class: "ln" }, txt(t.mp25, "Partículas", 2)), el("span", { class: "ln" }, "frente a hoje"), v);
 }
 const nomeDia = (d, i) => (i ? minus(semana(d)) : semana(d)) + ` (${ddmm(d)})`;
 function montaDias() {
@@ -529,6 +541,8 @@ function montaDias() {
         el("div", { class: "cel" + (q ? " f" + q.nivel : " tend") }, el("span", { class: "vh" }, "Calor: "), el("b", {}, q ? "Nível " + q.nivel : "Sem dado"), el("span", { class: "ln" }, q && q.sensacao && typeof q.sensacao.max === "number" ? `sensação até ${nf(q.sensacao.max)}\u00a0°C` : "")),
         junto && el("div", { class: "juntou" }, "Calor e ar juntos"));
     }));
+  const parados = dias.map(d => sopro(d.data)).filter(s => s && s.n === 1).map(s => s.d === hojeD ? "hoje" : s.d === somaDias(hojeD, 1) ? "amanhã" : `em ${ddmm(s.d)}`);
+  $("#parado").hidden = !parados.length; $("#parado").replaceChildren(el("strong", {}, `Ar mais parado ${junta(parados)}.`), " Com pouco vento, a poluição se acumula perto do chão e as partículas finas costumam subir.");
   const cx = $("#juntos"), quentes = diasQuentes().filter(q => dias.some(d => d.data === q.data)); cx.hidden = false;
   if (!flag.length) {
     const so = quentes.length > 0 && [el("p", {}, `${junta(quentes.map((q, i) => nomeDia(q.data, i)))} ${quentes.length > 1 ? "estão" : "está"} em nível ${junta([...new Set(quentes.map(q => String(q.nivel)))])} no Protocolo de Calor. ${(quentes[0].publico || [])[0] || ""} Veja a orientação completa no `, ligacao(PAINEL_CALOR, "Painel de Sensação Térmica"), ".")];
@@ -550,7 +564,7 @@ function notaGrafico(p, e, med) {
   const s = previsao, d0 = somaHoras(s.base + "T00:00", -96), dias = [0, 1, 2, 3].map(n => somaHoras(d0, n * 24).slice(0, 10)), A = [], B = [];
   dias.forEach(d => { const ix = s.hora.flatMap((t, i) => t.startsWith(d) && med[i] != null && s.mod[p][i] != null ? [i] : []); if (ix.length < 12) return; const f = JAN[p] === 24 ? media : l => Math.max(...l); A.push(f(ix.map(i => med[i]))); B.push(f(ix.map(i => s.mod[p][i]))); });
   if (A.length < 3) return "Faltam dias com leitura para comparar a estação com o CAMS.";
-  return `Nos 4 dias antes de ${ddmm(s.base)}, ${JAN[p] === 24 ? "a média ficou em" : "o pico do dia ficou, em média, em"} ${nf(media(A))} µg/m³ na estação e ${nf(media(B))} no CAMS.` + (s.ajustou ? " O ajuste corrige essa diferença com a média desses dias, por isso a linha azul pode não emendar na última leitura." : "");
+  return `Nos 4 dias antes de ${ddmm(s.base)}, ${JAN[p] === 24 ? "a média ficou em" : "o pico do dia ficou, em média, em"} ${nf(media(A))} µg/m³ na estação e ${nf(media(B))} no CAMS.` + (s.ajustou ? " O ajuste corrige essa diferença com a média desses dias" + (JAN[p] === 24 ? " e parte da última leitura." : ", por isso a linha azul pode não emendar na última leitura.") : "");
 }
 function montaGrafico() {
   if (!previsao) { $("#caixa-graf").hidden = true; return; } $("#caixa-graf").hidden = false;
@@ -728,7 +742,7 @@ const RAMPAS = { claro: [[222, 236, 238], [135, 190, 194], [0, 109, 119], [11, 4
 const rampa = () => RAMPAS[escuro() ? "escuro" : "claro"];
 function corRampa(t) { const R = rampa(); t = Math.max(0, Math.min(1, t)) * 3; const i = Math.min(2, Math.floor(t)), f = t - i; return `rgb(${R[i].map((a, k) => Math.round(a + (R[i + 1][k] - a) * f)).join()})`; }
 function montaSatMapa() {
-  const N = DIARIO && DIARIO.no2, temMp = !!(SAT && SAT.pm25), temNo2 = !!(N && N.v); $("#sat-mapas").hidden = !temMp && !temNo2; if (!temMp && !temNo2) return;
+  const N = DIARIO && DIARIO.no2, temMp = !!(SAT && SAT.pm25), temNo2 = !!(N && N.v), cx = $("#caixa-sat"); cx.hidden = !temMp && !temNo2; if (cx.hidden || !cx.open) return;
   if (noSat === "no2" && !temNo2) noSat = "mp25"; if (noSat === "mp25" && !temMp) noSat = "no2"; $("#seg-sat").hidden = !(temMp && temNo2);
   $$("#seg-sat button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.sat === noSat)));
   const mp = noSat === "mp25", p = mp ? SAT.pm25 : N, un = mp ? "µg/m³" : "µmol/m²", dec = mp ? 1 : 0, m = MAPA, [lon0, lat1, kx, ky] = m.proj;
@@ -746,6 +760,7 @@ function montaSatMapa() {
   $("#sat-reg").replaceChildren(...R.map(r => el("li", {}, el("span", {}, r.nome), el("i", { style: `width:${r.v / mx * 100}%` }), el("b", {}, nf(r.v, dec)))));
 }
 function montaSatExtra() {
+  if (!$("#caixa-sat").open) return;
   const x = [], S = SAT && SAT.serie, V = VALID || {}, lado = $("#sat-longo"); lado.replaceChildren();
   if (S && S.v.length > 5) {
     const a = S.anos, v = S.v, k = v.length - 1, ini = media(v.slice(0, 5)), fim = media(v.slice(-5)), dif = (fim / ini - 1) * 100;
@@ -793,6 +808,20 @@ function montaEpisodios() {
     ...(anoTipo === "pub" ? [el("p", { class: "ajuda" }, "Os episódios e os picos abaixo são contados pelo índice conferido.")] : []),
     el("div", {}, el("h3", {}, "Episódios que atingiram a cidade"), el("p", {}, ep.length ? `Em ${ep.length === 1 ? "uma ocasião" : `${ext(ep.length)} ocasiões`}, ao menos metade das estações saiu da faixa Boa no mesmo dia, em ${junta(ep.map(q => periodo(...q)))}. O maior índice foi ${topo.v}, em ${ddmm(diaAno(topo.d))}, ${em(estDe(topo.id))}.` : "Nenhum dia do último ano teve metade das estações fora da faixa Boa.")),
     picos.length > 0 && el("div", {}, el("h3", {}, "Picos de uma estação só"), el("p", {}, `${maius(dias_(picos.length))} em Ruim ou pior ${picos.length === 1 ? "veio" : "vieram"} de uma estação, com as outras na faixa Boa. ${porEst.map(([id, l]) => `${maius(em(estDe(id)))}, em ${junta(l.map(q => ddmm(diaAno(q.d))))}`).join(". ")}. Pode ser algo local ou do sensor.`)));
+}
+/* Rosa dos ventos de cada poluente. O círculo tracejado é o normal da estação e a pétala é o que se mediu com vento daquele lado. */
+const LADOS = ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"], comSinal = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + "%";
+function rosa(p, rel, dias) {
+  const c = 100, R = 58, s = sv("svg", { viewBox: "0 0 200 200", role: "img", "aria-label": `${POL[p].nome} conforme o lado do vento. Os números estão na tabela abaixo.` }), xy = (r, g) => { const a = g * Math.PI / 180; return `${(c + r * Math.sin(a)).toFixed(1)} ${(c - r * Math.cos(a)).toFixed(1)}`; };
+  rel.forEach((v, k) => { if (v == null) return; const r = Math.min(86, Math.max(6, R * (1 + v / 100))), q = sv("path", { d: `M${c} ${c}L${xy(r, k * 45 - 20)}A${r} ${r} 0 0 1 ${xy(r, k * 45 + 20)}Z`, class: v >= 15 ? "alta" : "" });
+    q.addEventListener("pointermove", ev => mostraDica(ev.clientX, ev.clientY, el("div", { class: "t" }, `Vento ${LADOS[k]}, ${dias[k]} dias`), el("div", {}, el("strong", {}, comSinal(v)), ` de ${POL[p].nome} frente ao normal`))); q.addEventListener("pointerleave", escondeDica); s.append(q); });
+  s.append(sv("circle", { cx: c, cy: c, r: R, class: "normal" }), ...[["N", 100, 12], ["L", 194, 105], ["S", 100, 197], ["O", 6, 105]].map(([t, x, y]) => sv("text", { x, y, "text-anchor": "middle" }, t))); return s;
+}
+function montaVentos() {
+  const V = VALID && VALID.ventos, cx = $("#caixa-ventos"); cx.hidden = !V; if (!V || !cx.open) return;
+  const ps = ["so2", "no2", "mp25", "mp10", "o3"].filter(p => V.rel[p]);
+  $("#rosas").replaceChildren(...ps.map(p => { const a = V.rel[p].map((v, k) => ({ v, k })).filter(q => q.v != null && q.v >= 15).sort((x, y) => y.v - x.v).slice(0, 2); return el("figure", {}, el("h4", {}, POL[p].nome), rosa(p, V.rel[p], V.dias), el("figcaption", {}, a.length ? `Sobe com vento ${junta(a.map(q => `${LADOS[q.k]} (${comSinal(q.v)})`))}` : "Nenhum lado se destaca")); }));
+  $("#tab-ventos").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Vento de"), el("th", { class: "n" }, "Dias"), ps.map(p => el("th", { class: "n" }, POL[p].nome)))), el("tbody", {}, LADOS.map((l, k) => el("tr", {}, el("td", {}, maius(l)), el("td", { class: "n" }, String(V.dias[k])), ps.map(p => el("td", { class: "n" }, V.rel[p][k] == null ? "poucos dias" : comSinal(V.rel[p][k]))))))));
 }
 const NOME_TIPO = { conf: "Conferido", pub: "Publicado" };
 function desenhaCal(alvo, tipo, titulo, resumo) {
@@ -871,8 +900,8 @@ function montaConfianca() {
   $("#estim-1").textContent = T ? `Testamos escondendo uma estação por vez, hora a hora, de ${ddmma(T.de)} a ${ddmma(T.ate)}. A média das outras errou ${nf(T.erro, T.erro % 1 ? 1 : 0)} pontos do índice, em média, e acertou a faixa em ${nf(T.mesma)}% das horas.` : "";
   $("#estim-2").textContent = T ? `O ponto fraco são os episódios de um lugar só. Quando a estação escondida saiu da faixa Boa, a média das outras percebeu em ${nf(T.pega)}% das horas.` : "";
   $("#estim-3").textContent = `As estações cobrem ${nf(AR.cobertura)}% da área da cidade, considerando os 2 km de alcance que a SMAMUS informa.`;
-  const P = V.previsao || {}, frase = (p, nome) => p && p.cams != null ? `${nome}, o erro médio ${p.ajustado < p.cams ? "caiu" : "foi"} de ${nf(p.cams, 1)} para ${nf(p.ajustado, 1)} µg/m³` : null, fr = validos([frase(P.o3, "No ozônio"), frase(P.mp25, "nas partículas finas")]);
-  $("#estim-4").hidden = !fr.length; if (fr.length) $("#estim-4").textContent = `A correção da previsão pelas estações foi testada com um ano de dados, sempre para o dia seguinte. ${maius(fr.join(" e, "))}.`;
+  const P = V.previsao || {}, frase = (p, nome) => p && p.cams != null ? `${nome}, o erro médio ${p.ajustado < p.cams ? "caiu" : "foi"} de ${nf(p.cams, 1)} para ${nf(p.ajustado, 1)} µg/m³` : null, fr = validos([frase(P.o3, "No ozônio"), frase(P.mp25, "nas partículas finas")]), G = V.margem;
+  $("#estim-4").hidden = !fr.length; if (fr.length) $("#estim-4").textContent = `A correção da previsão pelas estações foi testada com um ano de dados, sempre para o dia seguinte. ${maius(fr.join(" e, "))}.${G ? ` O maior índice de amanhã acertou a faixa em ${nf(G.faixa_amanha)}% dos dias. Em oito de cada dez, ficou entre ${nf(-G.amanha[0])} pontos abaixo e ${nf(G.amanha[1])} acima do previsto.` : ""}`;
   const com = new Set(vivas().map(e => e.n)), l = MAPA.regioes.filter(r => !com.has(r.n)).map(r => ({ ...r, dist: distDe(r.n) })).sort((a, b) => b.dist - a.dist), mx = l.length ? l[0].dist : 1;
   $("#dists").replaceChildren(...l.map(r => el("li", {}, el("span", {}, r.nome), el("i", { style: `width:${r.dist / mx * 100}%` }), el("b", {}, `${nf(r.dist, 1)} km`))));
 }
@@ -920,7 +949,7 @@ function calculaPrevisao() {
 function desenha() {
   if (!estDe(selecionada)) { selecionada = (porConf()[0] || EST[0]).id; regiao = estDe(selecionada).n ?? 16; }
   [["manchete", montaManchete], ["satélite na manchete", montaLinhaSat], ["lista", montaLista], ["detalhe", montaDetalhe], ["mapa", montaMapa], ["cartão", montaCartao], ["o que fazer", montaHoje], ["melhor horário", montaHoras], ["regiões", montaTabRegioes], ["dias", montaDias], ["estado", montaEstado],
-    ["gráfico", () => $("#caixa-graf").open || !previsao ? montaGrafico() : ($("#caixa-graf").hidden = false)], ["régua", montaRegua], ["cuidados", montaCuidados], ["satélite", montaSatelite], ["ano", montaAno], ["confiança", montaConfianca], ["fontes", montaFontes]].forEach(q => seguro(...q));
+    ["gráfico", () => $("#caixa-graf").open || !previsao ? montaGrafico() : ($("#caixa-graf").hidden = false)], ["régua", montaRegua], ["cuidados", montaCuidados], ["satélite", montaSatelite], ["ano", montaAno], ["ventos", montaVentos], ["confiança", montaConfianca], ["fontes", montaFontes]].forEach(q => seguro(...q));
 }
 function preparaCampos() {
   $("#sel-lugar").replaceChildren(el("option", { value: "" }, "Cidade toda"), ...[...MAPA.regioes].sort((a, b) => a.nome.localeCompare(b.nome)).map(r => el("option", { value: r.n }, r.nome))); if (!MAPA.regioes.some(r => r.n === lugar)) lugar = null;
@@ -970,6 +999,8 @@ $$("#seg-sat button").forEach(b => b.addEventListener("click", () => { noSat = b
 $("#sel-est").addEventListener("change", ev => { estGraf = ev.target.value; montaGrafico(); });
 $("#btn-tabela").addEventListener("click", () => { emTabela = !emTabela; montaGrafico(); });
 $("#caixa-graf").addEventListener("toggle", ev => { if (ev.target.open) montaGrafico(); });
+$("#caixa-ventos").addEventListener("toggle", ev => { if (ev.target.open) montaVentos(); });
+$("#caixa-sat").addEventListener("toggle", ev => { if (ev.target.open) { montaSatMapa(); montaSatExtra(); } });
 $("#caixa-verif").addEventListener("toggle", ev => { if (ev.target.open) montaAnalise(); });
 $("#guardar").addEventListener("click", guardaCopia);
 let larg = $("main").clientWidth;

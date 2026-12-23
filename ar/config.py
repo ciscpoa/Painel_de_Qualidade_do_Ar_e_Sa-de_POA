@@ -19,6 +19,8 @@ HELPER_HASH = os.environ.get("HELPER_HASH") or "c3f68d707fe4be61a660dda49bcd3c9f
 URL_HELPER = f"https://api.helpertecnologia.com.br/dashboard/weather-monitor/public/sensors/{HELPER_HASH}"
 URL_SMAMUS = "https://qualidadedoarpoa.com/PoluentesDados.php"
 URL_CAMS = "https://air-quality-api.open-meteo.com/v1/air-quality"
+URL_TEMPO = "https://api.open-meteo.com/v1/forecast"
+URL_TEMPO_PASSADO = "https://archive-api.open-meteo.com/v1/archive"
 URL_CALOR = "https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/dados/"
 URL_INPE = "https://dataserver-coids.inpe.br/queimadas/queimadas/focos/csv/diario/"
 

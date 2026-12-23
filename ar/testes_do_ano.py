@@ -1,9 +1,11 @@
 """Mede quanto o painel erra, com um ano de leituras públicas.
 
-São quatro testes, que alimentam a parte "Quanto dá para confiar" e a parte de satélite:
+São seis contas, que alimentam a previsão, a parte "Quanto dá para confiar" e a parte de satélite:
   regioes    esconde uma estação por vez e estima o índice conferido dela pela média das outras
   fundo      o mesmo, só para o MP2,5 das compactas, com e sem o mapa de satélite
   previsao   erro do CAMS para o dia seguinte, com e sem a correção pelas estações
+  margem     de quanto o maior índice do dia fugiu do previsto, para a margem que a página mostra
+  ventos     quanto cada poluente sobe ou desce conforme o lado de onde vem o vento
   aod        o que o CAMS mostrou nos dias de fumaça de 2024 e no último ano
 """
 from __future__ import annotations
@@ -15,11 +17,14 @@ import time
 import numpy as np
 
 from . import historico, iqar, rede, satpm, smamus
-from .config import ESTACOES, HORAS_ZERO_SEGUIDAS, LAT_CAMS, LON_CAMS, POLUENTES, URL_CAMS
+from .config import ESTACOES, HORAS_ZERO_SEGUIDAS, LAT_CAMS, LON_CAMS, POLUENTES, URL_CAMS, URL_TEMPO_PASSADO
 from .verificacao import Verificacao
 
 COMPACTAS = [e for e, c in ESTACOES.items() if c["tipo"] == "compacta"]
-JANELA = {"o3": (8, 3 / 4), "mp25": (24, 2 / 3)}
+# Horas da média de cada poluente e a parte delas que precisa existir. O nome é o do CAMS no Open-Meteo.
+JANELA = {"o3": ("ozone", 8, 3 / 4), "mp25": ("pm2_5", 24, 2 / 3), "mp10": ("pm10", 24, 2 / 3), "no2": ("nitrogen_dioxide", 1, 1)}
+# Em quantas horas some a diferença entre a última leitura e a regra, nas partículas. É o mesmo número da página.
+ANCORA = 24
 
 
 def le_ano(fim: date, guarda: bool = True) -> tuple[str, dict[str, dict[str, np.ndarray]]]:
@@ -117,34 +122,148 @@ def _cams(ini: str, fim: str, variaveis: str) -> dict:
     return {k: (v if k == "time" else np.array([np.nan if x is None else x for x in v], float)) for k, v in h.items()}
 
 
-def testa_previsao(t0: str, c: dict) -> dict:
-    """Regra europeia, sempre prevendo o dia seguinte com os quatro dias antes de hoje."""
-    n = len(next(iter(c.values()))["o3"])
-    m = _cams(t0[:10], historico.somar_horas(t0, n - 1)[:10], "pm2_5,ozone")
+def le_cams(t0: str, n: int) -> dict[str, np.ndarray]:
+    """O CAMS do ano inteiro, já na média que cada poluente usa, alinhado hora a hora com as leituras."""
+    m = _cams(t0[:10], historico.somar_horas(t0, n - 1)[:10], ",".join(campo for campo, *_ in JANELA.values()))
     pos = {t: i for i, t in enumerate(m["time"])}
     idx = [pos.get(historico.somar_horas(t0, i)) for i in range(n)]
     saida = {}
-    for p, campo in (("o3", "ozone"), ("mp25", "pm2_5")):
-        larg, minimo = JANELA[p]
+    for p, (campo, larg, parte) in JANELA.items():
         bruto = np.array([np.nan if i is None else m[campo][i] for i in idx], float)
-        mod = np.full(n, np.nan)
+        ok = np.isfinite(bruto)
+        soma, conta = np.cumsum(np.r_[0, np.where(ok, bruto, 0)]), np.cumsum(np.r_[0, ok])
+        z = np.full(n, np.nan)
         for h in range(larg - 1, n):
-            z = bruto[h - larg + 1:h + 1]
-            ok = np.isfinite(z)
-            if ok.sum() >= larg * minimo:
-                mod[h] = z[ok].mean()
+            tem = conta[h + 1] - conta[h + 1 - larg]
+            if tem >= larg * parte and tem:
+                z[h] = (soma[h + 1] - soma[h + 1 - larg]) / tem
+        saida[p] = z
+    return saida
+
+
+def _corrige(p: str, o: np.ndarray, m: np.ndarray, atras: range) -> np.ndarray:
+    """Regra europeia, igual à da página. Compara estação e CAMS na mesma hora dos dias em `atras` e pede ao menos três."""
+    soma_o, soma_m, q = np.zeros(o.size), np.zeros(o.size), np.zeros(o.size)
+    for d in atras:
+        a, b = np.full(o.size, np.nan), np.full(o.size, np.nan)
+        a[24 * d:], b[24 * d:] = o[:-24 * d], m[:-24 * d]
+        ok = np.isfinite(a) & np.isfinite(b)
+        soma_o[ok] += a[ok]
+        soma_m[ok] += b[ok]
+        q += ok
+    with np.errstate(divide="ignore", invalid="ignore"):
+        if p == "o3":
+            return np.where((q >= 3) & (soma_m > 0), m * soma_o / soma_m, np.nan)
+        return np.where(q >= 3, np.maximum(0, m + (soma_o - soma_m) / q), np.nan)
+
+
+def testa_previsao(c: dict, mod: dict) -> dict:
+    """Erro médio em µg/m³, sempre prevendo o dia seguinte com os quatro dias antes de hoje."""
+    saida = {}
+    for p in ("o3", "mp25"):
         cru, aju = [], []
         for e in ESTACOES:
             o = _conc(p, c[e][p])
-            for h in range(24 * 5, n):
-                ant = [k for k in (h - 24 * d for d in range(2, 6)) if np.isfinite(o[k]) and np.isfinite(mod[k]) and mod[k] > 0]
-                if len(ant) < 3 or not np.isfinite(o[h]) or not np.isfinite(mod[h]):
-                    continue
-                f = mod[h] * np.mean([o[k] / mod[k] for k in ant]) if p == "o3" else max(0.0, mod[h] + np.mean([o[k] - mod[k] for k in ant]))
-                cru.append(abs(mod[h] - o[h]))
-                aju.append(abs(f - o[h]))
-        if cru:
-            saida[p] = {"cams": round(float(np.mean(cru)), 1), "ajustado": round(float(np.mean(aju)), 1), "n": len(cru)}
+            f = _corrige(p, o, mod[p], range(2, 6))
+            ok = np.isfinite(o) & np.isfinite(f)
+            cru.append(np.abs(mod[p] - o)[ok])
+            aju.append(np.abs(f - o)[ok])
+        if sum(map(len, cru)):
+            saida[p] = {"cams": round(float(np.concatenate(cru).mean()), 1), "ajustado": round(float(np.concatenate(aju).mean()), 1), "n": int(sum(map(len, cru)))}
+    return saida
+
+
+def testa_margem(c: dict, mod: dict) -> dict:
+    """Refaz a previsão da página para hoje e para amanhã em cada dia do ano, às 7h, às 13h e às 19h.
+
+    A margem vai do décimo ao nonagésimo percentil da diferença entre o maior índice medido e o previsto, ou seja,
+    cobre oito de cada dez dias.
+    """
+    nd = len(next(iter(mod.values()))) // 24
+    dia = lambda z: z[:nd * 24].reshape(nd, 24)
+    tabela = {p: np.array([iqar.indice(p, k) for k in range(1500)], float) for p in JANELA}
+    emindice = lambda p, z: np.where(np.isfinite(z), tabela[p][np.clip(np.floor(np.nan_to_num(z) + .5), 0, 1499).astype(int)], np.nan)
+    maximo = lambda z, minimo: np.where(np.isfinite(z).sum(1) >= minimo, np.nanmax(np.where(np.isfinite(z), z, -1), axis=1), np.nan)
+    ind = {e: {p: dia(c[e][p]) for p in POLUENTES} for e in ESTACOES}
+    con = {e: {p: _conc(p, c[e][p]) for p in JANELA} for e in ESTACOES}
+    prev = {n: {e: {p: dia(_corrige(p, con[e][p], mod[p], range(1 + n, 5 + n))) for p in JANELA} for e in ESTACOES} for n in (0, 1)}
+    medido = {}
+    for e in ESTACOES:
+        base = np.isfinite(np.array([ind[e][p] for p in ("mp25", "mp10", "o3")])).any(0).sum(1) >= 18
+        medido[e] = np.where(base, maximo(np.concatenate([ind[e][p] for p in POLUENTES], axis=1), 1), np.nan)
+    erros: dict[int, list] = {0: [], 1: []}
+    iguais: dict[int, list] = {0: [], 1: []}
+    faixa = lambda x: np.digitize(x, [40.5, 80.5, 120.5, 200.5])
+    for hora in (7, 13, 19):
+        ult = hora - 1                              # a leitura mais nova costuma ser a da hora anterior
+        ate = np.arange(24) <= ult
+        for n in (0, 1):
+            P, M = [], []
+            for e in ESTACOES:
+                s = {}
+                for p in JANELA:
+                    f = prev[n][e][p]
+                    if p in ("mp25", "mp10"):       # as partículas partem da última leitura, como na página
+                        dif = np.nan_to_num(dia(con[e][p])[:, ult] - prev[0][e][p][:, ult])
+                        dif = np.r_[0, dif[:-1]] if n else dif
+                        longe = np.arange(24) + 24 * n - ult
+                        f = np.maximum(0, f + dif[:, None] * np.where(longe >= 0, np.exp(-longe / ANCORA), 0))
+                    q = emindice(p, f)
+                    s[p] = maximo(np.where(ate & np.isfinite(ind[e][p]), ind[e][p], q) if n == 0 else q, 16)
+                junto = [*s.values(), *((maximo(np.where(ate, ind[e][p], np.nan), 1) for p in ("so2", "co")) if n == 0 else ())]
+                P.append(np.where(np.isfinite(s["o3"]) & (np.isfinite(s["mp25"]) | np.isfinite(s["mp10"])), _maximo(*junto), np.nan))
+                M.append(medido[e])
+            P, M = np.array(P), np.array(M)
+            ok = np.isfinite(P) & np.isfinite(M)
+            usa = ok.sum(0) >= 3
+            a, b = np.where(ok, P, -1).max(0)[usa], np.where(ok, M, -1).max(0)[usa]
+            erros[n].append(b - a)
+            iguais[n].append(faixa(a) == faixa(b))
+    saida = {"n": int(len(erros[1][0]))}
+    for n, nome in ((0, "hoje"), (1, "amanha")):
+        e = np.concatenate(erros[n])
+        saida[nome] = [int(round(q)) for q in np.quantile(e, [.1, .9])]
+        saida[f"erro_{nome}"] = round(float(np.abs(e).mean()), 1)
+        saida[f"faixa_{nome}"] = round(100 * float(np.concatenate(iguais[n]).mean()))
+    return saida
+
+
+def _vento(t0: str, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """Vento médio de cada hora do ano em componentes, em m/s, pela reanálise do Open-Meteo."""
+    h = rede.pega(URL_TEMPO_PASSADO, params={"latitude": LAT_CAMS, "longitude": LON_CAMS, "hourly": "wind_speed_10m,wind_direction_10m", "wind_speed_unit": "ms", "timezone": "America/Sao_Paulo",
+                                             "start_date": t0[:10], "end_date": historico.somar_horas(t0, n - 1)[:10]}, timeout=120).json()["hourly"]
+    num = lambda k: np.array([np.nan if x is None else x for x in h[k]], float)
+    v, d = num("wind_speed_10m"), np.radians(num("wind_direction_10m"))
+    pos = {t: i for i, t in enumerate(h["time"])}
+    idx = np.array([pos.get(historico.somar_horas(t0, i), -1) for i in range(n)])
+    pega = lambda z: np.where(idx >= 0, z[idx], np.nan)
+    return pega(-v * np.sin(d)), pega(-v * np.cos(d))
+
+
+def por_vento(v: dict, u: np.ndarray, s: np.ndarray) -> dict:
+    """Quanto cada poluente fica acima ou abaixo do normal, conforme o lado de onde veio o vento no dia.
+
+    O normal é a média da própria estação nos 31 dias em volta, para a estação do ano e a troca de sensor não
+    entrarem na conta. Só valem os dias em que o vento teve um lado definido.
+    """
+    nd = len(u) // 24
+    dia = lambda z: z[:nd * 24].reshape(nd, 24)
+    um, sm = np.nanmean(dia(u), 1), np.nanmean(dia(s), 1)
+    firme = np.hypot(um, sm) / np.nanmean(np.hypot(dia(u), dia(s)), 1) >= .5
+    lado = np.where(firme, np.round((np.degrees(np.arctan2(-um, -sm)) % 360) / 45).astype(int) % 8, -1)
+    saida = {"dias": [int((lado == k).sum()) for k in range(8)], "rel": {}}
+    for p in POLUENTES:
+        rel = np.full((len(ESTACOES), nd), np.nan)
+        for i, e in enumerate(ESTACOES):
+            z = dia(v[e][p])
+            q = np.isfinite(z).sum(1) >= 18
+            # Nas médias de 24 horas, a última leitura do dia é a média do dia. Nos outros vale o pico.
+            r = np.array([(np.nanmax(x) if p in ("o3", "no2", "co") else x[np.isfinite(x)][-1]) if bom else np.nan for x, bom in zip(z, q)])
+            for d in range(nd):
+                volta = r[max(0, d - 15):d + 16]
+                if np.isfinite(r[d]) and np.isfinite(volta).sum() >= 15 and np.nanmean(volta) > 1:
+                    rel[i, d] = r[d] / np.nanmean(volta)
+        saida["rel"][p] = [None if np.isfinite(rel[:, lado == k]).any(0).sum() < 8 else round(100 * float(np.nanmean(rel[:, lado == k])) - 100) for k in range(8)]
     return saida
 
 

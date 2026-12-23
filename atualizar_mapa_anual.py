@@ -9,6 +9,7 @@ de verificação que está valendo.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from functools import cache
 import sys
 import warnings
 
@@ -35,10 +36,13 @@ def main() -> int:
     ver = Verificacao.carrega()
     historico.atualiza_diario(t0, f"{fim.isoformat()}T23:00", ver)
     conf = t.conferido(t0, ano, ver)
+    n = len(ano["movel"]["o3"])
+    cams = cache(lambda: t.le_cams(t0, n))
     antes = rede.le_json(TESTES) or {}
     novo = {**antes, "gerado": hoje.isoformat(), "d0": t0[:10]}
     for nome, conta in (("semanas", lambda: t.semanas(t0, ano)), ("regioes", lambda: t.testa_regioes(t0, conf)), ("fundo", lambda: t.testa_fundo(conf, sat)),
-                        ("pontos", lambda: t.pontos(ano, sat)), ("previsao", lambda: t.testa_previsao(t0, conf)), ("aod", lambda: t.olha_aod(fim))):
+                        ("pontos", lambda: t.pontos(ano, sat)), ("previsao", lambda: t.testa_previsao(conf, cams())),
+                        ("margem", lambda: t.testa_margem(conf, cams())), ("ventos", lambda: t.por_vento(ano, *t._vento(t0, n))), ("aod", lambda: t.olha_aod(fim))):
         try:
             novo[nome] = conta()
             if nome != "semanas":

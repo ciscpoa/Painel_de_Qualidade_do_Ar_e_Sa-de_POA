@@ -385,6 +385,13 @@ footer p { margin: 0 0 8px; } footer a { color: #00666d; }
 .sat .rampa { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--tinta2); margin-top: 12px; } .sat .rampa i { flex: 0 1 180px; height: 12px; border-radius: 6px; }
 .sat h3 { margin: 0 0 4px; font-size: 19px; } .sat .dists i { background: var(--marca); } .sat .cont { fill: none; stroke: var(--superficie); stroke-width: 1.3; } .sat path { fill: none; }
 
+.parado { margin: 14px 0 0; padding: 11px 16px; border-radius: 10px; background: var(--lavagem); max-width: none; }
+.texto { margin: 0; max-width: 76ch; }
+.rosas { display: grid; gap: 18px 22px; grid-template-columns: repeat(auto-fit, minmax(min(46%, 190px), 1fr)); margin: 16px 0 12px; } .rosas figure { margin: 0; text-align: center; }
+.rosas h4 { margin: 0; font-size: 17px; } .rosas svg { display: block; width: min(100%, 210px); margin: 4px auto; } .rosas figcaption { font-size: 14px; line-height: 1.35; color: var(--tinta2); }
+.rosas path { fill: color-mix(in srgb, var(--contexto) 62%, var(--superficie)); } .rosas path.alta { fill: var(--marca); } .rosas .normal { fill: none; stroke: var(--tinta); stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; } .rosas text { font: 650 13px var(--corpo); fill: var(--tinta2); }
+#tab-ventos { margin-top: 14px; }
+
 /* O que fazer e melhor horário */
 .hoje, .horas { padding: clamp(16px, 1.7vw, 24px); } .hoje h3, .horas h3 { margin: 0; font-size: 21px; line-height: 1.3; }
 .escolhas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 10px; margin-top: 12px; }
