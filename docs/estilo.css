@@ -385,6 +385,9 @@ footer p { margin: 0 0 8px; } footer a { color: #00666d; }
 .sat .rampa { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--tinta2); margin-top: 12px; } .sat .rampa i { flex: 0 1 180px; height: 12px; border-radius: 6px; }
 .sat h3 { margin: 0 0 4px; font-size: 19px; } .sat .dists i { background: var(--marca); } .sat .cont { fill: none; stroke: var(--superficie); stroke-width: 1.3; } .sat path { fill: none; }
 
+.fepam { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; padding: 11px 0 11px 13px; border-bottom: 1px solid var(--grade); font-size: 14px; line-height: 1.4; color: var(--tinta2); } .fepam > span + span { flex: 1 1 240px; } .fepam strong { color: var(--tinta); }
+.fepam-dias { margin-top: 34px; display: grid; gap: 16px 44px; align-items: start; scroll-margin-top: 66px; } .fepam-dias h3 { margin: 0; font-size: 22px; line-height: 1.25; } .fepam-dias > div > p { margin: 8px 0 0; max-width: 62ch; } .fepam-dias .rolagem { background: var(--superficie); } .fepam-dias tbody tr:last-child td { border-bottom: 0; }
+@media (min-width: 960px) { .fepam-dias { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .parado { margin: 14px 0 0; padding: 11px 16px; border-radius: 10px; background: var(--lavagem); max-width: none; }
 .texto { margin: 0; max-width: 76ch; }
 .rosas { display: grid; gap: 18px 22px; grid-template-columns: repeat(auto-fit, minmax(min(46%, 190px), 1fr)); margin: 16px 0 12px; } .rosas figure { margin: 0; text-align: center; }

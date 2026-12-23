@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 import atualizar_ar
-from ar import calor, helper, historico, iqar, queimadas, smamus, testes_do_ano, vento
+from ar import calor, fepam, helper, historico, iqar, queimadas, smamus, testes_do_ano, vento
 from ar.config import ESTACOES
 from ar.mapa import Mapa
 from ar.verificacao import Verificacao
@@ -171,3 +171,20 @@ def test_margem_e_vento_por_poluente():
         c[e]["so2"] = np.where(norte, 40.0, 20.0)
     r = testes_do_ano.por_vento(c, np.zeros(n), np.where(norte, -3.0, 3.0))
     assert r["dias"] == [30, 0, 0, 0, 30, 0, 0, 0] and r["rel"]["so2"][0] > 25 and r["rel"]["so2"][4] < -25 and r["rel"]["so2"][2] is None
+
+
+BOLETIM = """<html><body><table><tr><td><b>Data:</b> 22/12/2026<table border=1>
+<TR><TH>Estação<TH>Poluentes Monitorados<TH>Poluente Crítico<TH>Índice IQAr<TH>Classificação</TR>
+<TR><TD>CANOAS/PARQUE UNIVERSITÁRIO</TD><TD>SO<sub>2</sub>, MP10, O3, NO2, CO</TD><TD>PARTICULAS INALÁVEIS(MP10)</TD><TD>30</TD><TD>BOA</TD></TR>
+<TR><TD><font size=2>PORTO&nbsp;ALEGRE/CETE</font></TD><TD>SO<sub>2</sub>, MP10, MP2,5, O3, NO2</TD><TD>PARTICULAS INAL&Aacute;VEIS MENORES QUE 2,5 MICRA(MP2,5)</TD><TD><b>47</b></TD><TD bgcolor=yellow>MODERADA</TD></TR>
+</table></td></tr></table><a href="?dt=21/12/2026">21/12/2026</a></body></html>"""
+
+
+def test_boletim_da_fepam(tmp_path):
+    b = fepam.interpreta(BOLETIM)
+    assert b == [{"data": "2026-12-22", "estacao": "CETE", "indice": 47, "poluente": "mp25", "classificacao": "Moderada"}]
+    assert fepam.guarda(b, tmp_path / "f.csv") == 1 and fepam.guarda(b, tmp_path / "f.csv") == 0 and fepam.le(tmp_path / "f.csv") == b
+    linhas = {(f"2026-12-22T{h:02d}:00", "movel"): {"mp25": 40 - (h == 23) * 2} for h in range(24)} | {("2026-12-22T10:00", "upa"): {"mp25": 13}}
+    assert fepam.compara(b, linhas, ["movel", "upa"]) == [{"d": "2026-12-22", "e": "CETE", "i": 47, "p": "mp25", "est": {"movel": 38}}]
+    with pytest.raises(ValueError):
+        fepam.interpreta(BOLETIM.replace("47", "-"))

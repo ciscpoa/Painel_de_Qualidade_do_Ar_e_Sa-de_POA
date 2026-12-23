@@ -62,6 +62,7 @@
         <div class="seg p" id="seg-modo" role="group" aria-label="Qual índice mostrar"><button type="button" data-modo="conf" aria-pressed="true">Conferido</button><button type="button" data-modo="pub" aria-pressed="false">Publicado</button></div></div>
       <div class="linha regua-topo" aria-hidden="true"><span></span><div class="faixas" id="faixas-topo"></div><b>Poluente</b></div>
       <ul class="lista" id="lista"></ul>
+      <p class="fepam" id="fepam" hidden></p>
       <div class="detalhe" id="detalhe" aria-live="polite"></div>
     </div>
     <figure class="mapa painel">
@@ -162,6 +163,10 @@
     </div>
     <div class="verif-sat" id="verif-sat"></div>
     </div></details>
+    <div class="fepam-dias" id="fepam-dias" hidden>
+      <div><h3>Nosso número e o da Fepam, dia a dia</h3><p id="fepam-texto"></p><p class="ajuda">Fonte, <a href="https://ww3.fepam.rs.gov.br/qualidade/boletim_qualidade_ar.asp" target="_blank" rel="noopener noreferrer">boletim diário da Fepam</a>. O número é o índice do poluente que a Fepam apontou no dia.</p></div>
+      <div class="rolagem" id="fepam-tab"></div>
+    </div>
     <div class="estim">
       <div><h3>Onde não há estação, o valor é estimado</h3>
         <p id="estim-1"></p><p id="estim-2"></p><p id="estim-3"></p><p id="estim-4" hidden></p></div>

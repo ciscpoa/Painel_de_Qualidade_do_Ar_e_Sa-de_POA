@@ -157,6 +157,8 @@ function montaLinhaSat() {
 function escolhe(id) {
   selecionada = id; $$("[data-est]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.est === id))); montaDetalhe();
 }
+/* O boletim da Fepam é de outra rede e vale para o dia inteiro, não para agora. Só aparece se tiver até 3 dias. */
+const fepamNova = () => { const l = AR.fepam || [], b = l[l.length - 1]; return b && horasEntre(b.d + "T00:00", hojeISO() + "T00:00") <= 72 ? b : null; };
 const acende = (id, liga) => document.querySelector(`.marc[data-est="${id}"]`)?.classList.toggle("aceso", liga);
 function montaLista() {
   const com = EST.filter(e => e.nova && indice(e) != null).sort((a, b) => indice(b) - indice(a)), sem = EST.filter(e => !com.includes(e)), max = com.length ? indice(com[0]) : 0, n = max <= 110 ? 3 : max <= 185 ? 4 : 5;
@@ -170,6 +172,8 @@ function montaLista() {
       el("span", { class: "trilho" }, CAT.slice(0, n).map(k => el("i", { class: "f" + k.n })), el("span", { class: "ponto f" + c.n, style: `left:${x}%` }), el("span", { class: "num" + (x > 88 ? " esq" : ""), style: `left:${x}%` }, String(i)), el("span", { class: "vh" }, `, faixa ${c.nome}, definido pelo `)),
       el("span", { class: "quem" }, define(e) ? POL[define(e)].nome : "")));
   }), ...sem.map(e => el("li", { class: "fora" }, el("div", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro)), el("span", {}, !e.hora ? "sem leitura nos últimos 7 dias" : !e.nova ? `sem leitura desde ${horaMin(e.hora)} de ${ddmm(e.hora)}` : "sem leitura conferida agora"))));
+  const b = fepamNova(); $("#fepam").hidden = !b;
+  if (b) $("#fepam").replaceChildren(el("span", { class: "chip f" + categoria(b.i).n }, `${categoria(b.i).nome}, ${b.i}`), el("span", {}, el("strong", {}, "Fepam, Menino Deus"), `, por ${POL[b.p].nome}, no boletim ${quandoDia(b.d) === "ontem" ? "de ontem" : `de ${ddmm(b.d)}`}. É outra rede, com um número por dia. `, el("a", { href: "#fepam-dias" }, "Compare com as nossas"), "."));
 }
 function montaDetalhe() {
   const e = estDe(selecionada), cx = $("#detalhe"); if (!e || !Object.keys(e.pol).length) { cx.replaceChildren(); return; }
@@ -890,6 +894,14 @@ function montaAnalise() {
     temSat && el("div", { class: "rolagem" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "MP2,5 em µg/m³"), el("th", { class: "n" }, `Satélite, ${SAT && SAT.pm25 ? SAT.pm25.rotulo : "longo prazo"}`), el("th", { class: "n" }, "Estação, último ano"))),
       el("tbody", {}, P.map(e => el("tr", {}, el("td", {}, estDe(e.id).nome), el("td", { class: "n" }, nf(e.sat, 1)), el("td", { class: "n" }, nf(e.med, 1)))))))].filter(Boolean));
 }
+/* O boletim da Fepam ao lado das nossas estações, no mesmo dia e para o mesmo poluente. */
+function montaFepam() {
+  const l = AR.fepam || [], cx = $("#fepam-dias"); cx.hidden = !l.length; if (!l.length) return;
+  const ids = EST.filter(e => e.tipo === "compacta").map(e => e.id), dia = b => { const c = validos(ids.map(id => b.est[id])); return { ...b, mov: b.est.movel ?? null, c, med: c.length ? Math.round(media(c)) : null }; }, D = l.map(dia), par = k => D.filter(b => b[k] != null), dif = k => media(par(k).map(b => b[k] - b.i)), lado = v => Math.abs(v) < 1 ? "igual" : `${nf(Math.abs(v))} pontos ${v < 0 ? "abaixo" : "acima"}`;
+  $("#fepam-texto").textContent = `A Fepam tem uma estação no Menino Deus e publica um boletim por dia. ${D.length === 1 ? `No dia ${ddmm(D[0].d)}` : `Em ${ext(D.length)} dias comparados`}, frente a ela, ${par("mov").length ? `a Unidade Móvel ficou${D.length > 1 ? ", em média," : ""} ${lado(dif("mov"))}` : ""}${par("mov").length && par("med").length ? " e " : ""}${par("med").length ? `as compactas, ${lado(dif("med"))}` : ""}. As estações ficam em bairros diferentes, então alguma diferença é esperada.${D.length < 10 ? " A comparação começou agora e cresce um dia por vez." : ""}`;
+  $("#fepam-tab").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, ["Dia", "Poluente", "Fepam", "Unidade Móvel", "Compactas"].map((t, i) => el("th", { class: i > 1 ? "n" : "" }, t)))),
+    el("tbody", {}, [...D].reverse().slice(0, 14).map(b => el("tr", {}, el("td", {}, ddmm(b.d)), el("td", {}, POL[b.p].nome), el("td", { class: "n" }, el("span", { class: "chip f" + categoria(b.i).n }, String(b.i))), el("td", { class: "n" }, b.mov == null ? "sem leitura" : el("span", { class: "chip f" + categoria(b.mov).n }, String(b.mov))), el("td", { class: "n" }, b.c.length ? (Math.min(...b.c) === Math.max(...b.c) ? String(b.c[0]) : `${Math.min(...b.c)} a ${Math.max(...b.c)}`) : "sem leitura"))))));
+}
 function montaConfianca() {
   const V = VALID || {}, T = V.regioes, itens = AR.verificacao, nomes = l => l.length === EST.filter(e => e.tipo === "compacta").length && l.every(id => estDe(id) && estDe(id).tipo === "compacta") ? `As ${ext(l.length)} estações compactas` : junta(l.map(id => (estDe(id) || { nome: id }).nome));
   $("#conf-apoio").textContent = itens.length ? "Algumas leituras não combinam com o resto da rede e precisam ser verificadas com a SMAMUS. Umas ficam fora do índice conferido até lá, outras continuam nele com aviso." : "Nenhuma leitura está em verificação agora.";
@@ -949,7 +961,7 @@ function calculaPrevisao() {
 function desenha() {
   if (!estDe(selecionada)) { selecionada = (porConf()[0] || EST[0]).id; regiao = estDe(selecionada).n ?? 16; }
   [["manchete", montaManchete], ["satélite na manchete", montaLinhaSat], ["lista", montaLista], ["detalhe", montaDetalhe], ["mapa", montaMapa], ["cartão", montaCartao], ["o que fazer", montaHoje], ["melhor horário", montaHoras], ["regiões", montaTabRegioes], ["dias", montaDias], ["estado", montaEstado],
-    ["gráfico", () => $("#caixa-graf").open || !previsao ? montaGrafico() : ($("#caixa-graf").hidden = false)], ["régua", montaRegua], ["cuidados", montaCuidados], ["satélite", montaSatelite], ["ano", montaAno], ["ventos", montaVentos], ["confiança", montaConfianca], ["fontes", montaFontes]].forEach(q => seguro(...q));
+    ["gráfico", () => $("#caixa-graf").open || !previsao ? montaGrafico() : ($("#caixa-graf").hidden = false)], ["régua", montaRegua], ["cuidados", montaCuidados], ["satélite", montaSatelite], ["ano", montaAno], ["ventos", montaVentos], ["confiança", montaConfianca], ["Fepam", montaFepam], ["fontes", montaFontes]].forEach(q => seguro(...q));
 }
 function preparaCampos() {
   $("#sel-lugar").replaceChildren(el("option", { value: "" }, "Cidade toda"), ...[...MAPA.regioes].sort((a, b) => a.nome.localeCompare(b.nome)).map(r => el("option", { value: r.n }, r.nome))); if (!MAPA.regioes.some(r => r.n === lugar)) lugar = null;

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import os
 import sys
 
-from ar import cams, calor, helper, historico, rede, smamus, vento
+from ar import cams, calor, fepam, helper, historico, rede, smamus, vento
 from ar.config import (ESTACOES, FUSO, HORAS_LEITURA_ANTIGA, HORAS_NA_PAGINA, PASTA_PAGINA, POLUENTES, URL_HELPER)
 from ar.mapa import Mapa
 from ar.verificacao import Verificacao
@@ -91,6 +91,16 @@ def grava_ano(diario: dict, hoje: str) -> None:
         curto: {e: [diario.get((d, e), {}).get(campo) for d in dias] for e in ESTACOES} for curto, campo in (("pub", "publicado"), ("conf", "conferido"))}})
 
 
+def boletim_fepam(agora: datetime) -> list[dict]:
+    """O boletim da Fepam sai no dia seguinte. Só busca enquanto o de ontem não chegou."""
+    if max((b["data"] for b in fepam.le()), default="") < (agora - timedelta(days=1)).strftime("%Y-%m-%d"):
+        novos = tenta("Boletim da Fepam", fepam.coleta)
+        if novos and fepam.guarda(novos):
+            print(f"Fepam: boletim de {novos[0]['data']}, índice {novos[0]['indice']} por {novos[0]['poluente']}.")
+    b = fepam.le()[-60:]
+    return fepam.compara(b, historico.le(f"{b[0]['data']}T00:00", f"{b[-1]['data']}T23:00"), list(ESTACOES)) if b else []
+
+
 def main() -> int:
     agora = datetime.now(FUSO)
     antes = rede.le_json(SAIDA) or {}
@@ -123,6 +133,7 @@ def main() -> int:
     previsao = tenta("Previsão do ar, CAMS pelo Open-Meteo", cams.coleta)
     quente = tenta("Calor, Painel de Sensação Térmica", calor.coleta)
     sopro = tenta("Vento que espalha o ar, ECMWF pelo Open-Meteo", vento.coleta)
+    outra = tenta("Comparação com a Fepam", lambda: boletim_fepam(agora))
     carimbo = agora.strftime("%Y-%m-%dT%H:%M")
     rede.grava_json(SAIDA, {
         "atualizado_em": carimbo,
@@ -133,6 +144,7 @@ def main() -> int:
         "verificacao": ver.ativos(historico.somar_horas(inicio, n_horas - 1)),
         "historico": {"t0": inicio, "n": n_horas, "series": sers},
         "cams": {"buscado_em": carimbo, **previsao} if previsao else antes.get("cams"),
+        "fepam": outra if outra is not None else antes.get("fepam"),
         "vento": {"buscado_em": carimbo, "dias": sopro} if sopro else antes.get("vento"),
         "calor": quente[0] if quente else antes.get("calor"),
         "calorReg": quente[1] if quente else antes.get("calorReg"),

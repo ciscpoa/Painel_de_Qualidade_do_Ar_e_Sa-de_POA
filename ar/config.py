@@ -18,6 +18,7 @@ CABECALHOS = {"User-Agent": "painel-qualidade-do-ar/1.0"}
 HELPER_HASH = os.environ.get("HELPER_HASH") or "c3f68d707fe4be61a660dda49bcd3c9f4c1b09b7a7445ab1bee289f5a5bbbabd"
 URL_HELPER = f"https://api.helpertecnologia.com.br/dashboard/weather-monitor/public/sensors/{HELPER_HASH}"
 URL_SMAMUS = "https://qualidadedoarpoa.com/PoluentesDados.php"
+URL_FEPAM = "https://ww3.fepam.rs.gov.br/qualidade/boletim_qualidade_ar.asp"
 URL_CAMS = "https://air-quality-api.open-meteo.com/v1/air-quality"
 URL_TEMPO = "https://api.open-meteo.com/v1/forecast"
 URL_TEMPO_PASSADO = "https://archive-api.open-meteo.com/v1/archive"
