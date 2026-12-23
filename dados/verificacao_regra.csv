@@ -1,0 +1,25 @@
+estacao,poluente,entrou,saiu,caso,na_conta,quem_marcou
+amrigs,mp25,2026-02-10,,baixo,"conta, com aviso",equipe
+restinga,mp25,2026-02-10,,baixo,"conta, com aviso",equipe
+rodoviaria,mp25,2026-02-10,,baixo,"conta, com aviso",equipe
+saocarlos,mp25,2026-02-10,,baixo,"conta, com aviso",equipe
+upa,mp25,2026-02-10,,baixo,"conta, com aviso",equipe
+saocarlos,o3,2026-02-24T11:00,2026-02-25T11:00,parado,fora,regra
+amrigs,so2,2026-03-17,2026-12-19,alto,fora,equipe
+restinga,so2,2026-03-17,2026-12-19,alto,fora,equipe
+rodoviaria,so2,2026-03-17,2026-12-19,alto,fora,equipe
+saocarlos,so2,2026-03-17,2026-12-19,alto,fora,equipe
+upa,so2,2026-03-17,2026-12-19,alto,fora,equipe
+movel,mp25,2026-03-26,2026-04-20,impossivel,"conta, com aviso",regra
+movel,o3,2026-04-16T18:00,2026-04-20T10:00,parado,fora,regra
+movel,mp25,2026-04-24,2026-11-08,impossivel,"conta, com aviso",regra
+upa,no2,2026-08-28T19:00,2026-08-31T08:00,parado,fora,regra
+rodoviaria,o3,2026-08-30T03:00,2026-08-31T08:00,parado,fora,regra
+movel,mp25,2026-11-21,,impossivel,"conta, com aviso",regra
+movel,no2,2026-12-08T10:00,,parado,fora,regra
+movel,o3,2026-12-09T17:00,2026-12-11T08:00,parado,fora,regra
+saocarlos,so2,2026-12-22,,alto,fora,regra
+amrigs,so2,2026-12-23,,alto,fora,regra
+restinga,so2,2026-12-23,,alto,fora,regra
+rodoviaria,so2,2026-12-23,,alto,fora,regra
+upa,so2,2026-12-23,,alto,fora,regra

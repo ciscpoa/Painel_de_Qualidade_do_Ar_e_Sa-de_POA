@@ -92,13 +92,13 @@ let calor = { dias: [] }, calorReg = { quando: null, r: {} }, brutoAr = null, pr
 let selecionada = null, noMapa = "ar", regiao = null, noSat = "mp25", poluente = "o3", estGraf = null, emTabela = false;
 
 const HORAS_VELHA = 4, BASE = ["mp25", "mp10", "o3"];
-/* A leitura está fora da conta nesta hora? Sem hora, vale agora. */
-const emVerif = (id, p, hora) => AR.verificacao.some(v => v.fora !== false && v.pol === p && v.est.includes(id) && (!hora || v.desde <= hora));
+/* A leitura está fora da conta nesta hora? Sem hora, vale agora. A regra que decide fica em ar/regra.py. */
+const emVerif = (id, p, hora) => AR.fora.some(v => v.e === id && v.p === p && (hora ? v.de <= hora && (!v.ate || hora.slice(0, v.ate.length) <= v.ate) : !v.ate));
 /* A leitura conta, mas está em dúvida. */
 const emDuvida = (id, p) => AR.verificacao.find(v => v.fora === false && v.pol === p && v.est.includes(id)) || null;
 function recebeAr(j) {
   if (!j || !Array.isArray(j.estacoes) || !j.historico || !Array.isArray(j.verificacao)) throw new Error("ar.json fora do formato");
-  AR = j; HIST = j.historico; AGORA = quandoISO().slice(0, 13) + ":00";
+  AR = j; HIST = j.historico; AR.fora = j.fora || j.verificacao.filter(v => v.fora !== false).flatMap(v => v.est.map(e => ({ e, p: v.pol, de: v.desde, ate: null }))); AGORA = quandoISO().slice(0, 13) + ":00";
   POS = new Map(Array.from({ length: HIST.n }, (_, i) => [somaHoras(HIST.t0, i), i])); HISTFIM = somaHoras(HIST.t0, HIST.n - 1);
   EST = j.estacoes.map(e => {
     const tem = ORDEM.filter(p => e.pol[p] != null), bons = tem.filter(p => !emVerif(e.id, p)), topo = l => l.length ? l.reduce((a, p) => e.pol[p] > e.pol[a] ? p : a) : null;
@@ -114,9 +114,14 @@ const porConf = () => vivas().sort((a, b) => b.conf - a.conf), estDe = id => EST
 const difere = e => e.pub != null && e.conf != null && e.pub > e.conf;
 /* A leitura que ficou fora da conta mudaria a faixa da estação? Só nesse caso ela aparece na linha, com o valor. */
 const retida = e => difere(e) && categoria(e.pub).n > categoria(e.conf).n;
+/* A leitura que define o índice conta, mas pode estar alta demais? Quem vê o número precisa saber disso. */
+const talvezAlto = e => AR.verificacao.some(v => v.fora === false && v.tipo === "alto" && v.pol === e.qConf && v.est.includes(e.id));
 /* Partículas e ozônio definem a faixa quase sempre. Se faltar um deles nesta hora, o número é parcial. */
 const faltando = e => [["mp25", "mp10"], ["o3"]].filter(g => !g.some(p => e.pol[p] != null && !emVerif(e.id, p))).map(g => POL[g[0]].nome);
-const diasEmVerif = v => Math.round(horasEntre(v.desde.slice(0, 10) + "T00:00", hojeISO() + "T00:00") / 24);
+const diasEmVerif = v => Math.round(horasEntre(v.desde.slice(0, 10) + "T00:00", hojeISO() + "T00:00") / 24), haDias = v => { const n = diasEmVerif(v); return n < 1 ? "desde hoje" : n < 2 ? "desde ontem" : `há ${n} dias`; };
+const soCompactas = l => l.length > 3 && l.every(id => estDe(id) && estDe(id).tipo === "compacta"), todasCompactas = l => soCompactas(l) && l.length === EST.filter(e => e.tipo === "compacta").length;
+/* "das cinco estações compactas", ou os nomes quando são poucas */
+const deQuem = l => soCompactas(l) ? `${todasCompactas(l) ? "das" : "de"} ${ext(l.length)} estações compactas` : junta(l.filter(estDe).map(id => de(estDe(id)))), CASO = { parado: "parado ", alto: "alto demais ", baixo: "baixo demais " };
 const estimado = () => { const v = vivas(); return v.length >= 3 ? Math.round(media(v.map(e => e.conf))) : null; };
 const estDaRegiao = n => porConf().find(e => e.n === n) || null, distDe = n => AR.distancias[n];
 const todas6 = () => vivas().length === EST.length ? `das ${ext(EST.length)} estações` : `das ${ext(vivas().length)} estações com leitura`;
@@ -139,8 +144,10 @@ function montaManchete() {
     if (forte) titulo.textContent += `, com calor nível ${qh.nivel} hoje`;
     partes.push("O maior índice é ", el("strong", {}, String(top.conf)), `, ${em(top)}, na faixa ${pior.nome}, por ${POL[top.qConf].nome}.`);
     const dif = l.filter(e => difere(e) && categoria(e.pub).n !== categoria(e.conf).n).sort((a, b) => b.pub - a.pub), ps = [...new Set(dif.map(e => POL[e.qPub].nome))];
-    if (dif.length) partes.push(dif.length === 1 ? ` Ficou fora da conta um ${ps[0]} de ${dif[0].pub} ${em(dif[0])}, que está em verificação. `
-      : ` Ficou fora da conta o ${junta(ps)} ${junta(dif.map(e => `${de(e)} (${e.pub})`))}, que está em verificação. `, el("a", { href: "#confianca" }, "Veja por quê"), ".");
+    if (talvezAlto(top)) partes.push(" Essa leitura está em verificação e pode estar alta.");
+    if (dif.length) partes.push(dif.length === 1 ? ` Ficou fora da conta um ${ps[0]} de ${dif[0].pub} ${em(dif[0])}, que está em verificação.`
+      : ` Ficou fora da conta o ${junta(ps)} ${junta(dif.map(e => `${de(e)} (${e.pub})`))}, que está em verificação.`);
+    if (dif.length || talvezAlto(top)) partes.push(" ", el("a", { href: "#confianca" }, "Veja por quê"), ".");
   }
   const am = previsao && previsao.dias[1].pior, faixaAm = am && categoria(am.iqar), qual = d => d === hojeISO() ? "hoje" : d === somaDias(hojeISO(), 1) ? "amanhã" : `em ${ddmm(d)}`;
   if (am && faixaAm.n > 1) partes.push(" Para amanhã, a previsão é de faixa ", el("strong", {}, faixaAm.nome), `, com índice até ${am.iqar} ${em(am.est)}.`);
@@ -174,12 +181,12 @@ function montaLista() {
   $("#lista").replaceChildren(...com.map(e => {
     const i = e.conf, c = categoria(i), x = posicao(i, n), fora = retida(e), qual = fora && POL[e.qPub].nome, falta = faltando(e);
     return el("li", {}, el("button", { class: "est linha", type: "button", "data-est": e.id, "aria-pressed": String(e.id === selecionada), onclick: () => escolhe(e.id), onpointerenter: () => acende(e.id, true), onpointerleave: () => acende(e.id, false) },
-      el("span", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro, e.hora !== ULTIMA && `, ${as(e.hora)}`), fora && el("small", { class: "retida" }, `${qual} marcou ${e.pub}, em verificação`), falta.length > 0 && el("small", { class: "retida" }, `faltou o ${junta(falta)} nesta hora`)),
+      el("span", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro, e.hora !== ULTIMA && `, ${as(e.hora)}`), fora && el("small", { class: "retida" }, `${qual} marcou ${e.pub}, em verificação`), talvezAlto(e) && el("small", { class: "retida" }, `o ${POL[e.qConf].nome} pode estar alto`), falta.length > 0 && el("small", { class: "retida" }, `faltou o ${junta(falta)} nesta hora`)),
       el("span", { class: "trilho" }, CAT.slice(0, n).map(k => el("i", { class: "f" + k.n })), el("span", { class: "ponto f" + c.n + (falta.length ? " parcial" : ""), style: `left:${x}%` }), el("span", { class: "num" + (x > 88 ? " esq" : ""), style: `left:${x}%` }, String(i)), el("span", { class: "vh" }, `, faixa ${c.nome}, definido pelo `)),
       el("span", { class: "quem" }, POL[e.qConf].nome)));
   }), ...sem.map(e => el("li", { class: "fora" }, el("div", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro)), el("span", {}, !e.hora ? "sem leitura nos últimos 7 dias" : !e.nova ? `sem leitura desde ${horaMin(e.hora)} de ${ddmm(e.hora)}` : BASE.some(p => e.pol[p] != null) ? "sem índice confiável, as leituras estão em verificação" : "sem partículas nem ozônio agora"))));
   const vs = AR.verificacao.filter(v => v.fora !== false); $("#fora-conta").hidden = !vs.length;
-  if (vs.length) $("#fora-conta").replaceChildren(el("strong", {}, "Fora da conta, em verificação: "), junta(vs.map(v => `${POL[v.pol].nome} ${v.est.length === 1 ? de(estDe(v.est[0])) : v.est.length === EST.length - 1 ? `das ${ext(v.est.length)} estações compactas` : `de ${ext(v.est.length)} estações`} (há ${dias_(diasEmVerif(v))})`)), ". ", el("a", { href: "#confianca" }, "Veja por quê"), ".");
+  if (vs.length) $("#fora-conta").replaceChildren(el("strong", {}, "Fora da conta, em verificação: "), junta(vs.map(v => `${POL[v.pol].nome} ${deQuem(v.est)} (${CASO[v.tipo] || ""}${haDias(v)})`)), ". ", el("a", { href: "#confianca" }, "Veja por quê"), ".");
   const b = fepamNova(); $("#fepam").hidden = !b;
   if (b) $("#fepam").replaceChildren(el("span", { class: "chip f" + categoria(b.i).n }, `${categoria(b.i).nome}, ${b.i}`), el("span", {}, el("strong", {}, "Fepam, Menino Deus"), `, por ${POL[b.p].nome}, no boletim ${quandoDia(b.d) === "ontem" ? "de ontem" : `de ${ddmm(b.d)}`}. É outra rede, com um número por dia. `, el("a", { href: "#fepam-dias" }, "Compare com as nossas"), "."));
 }
@@ -217,7 +224,7 @@ function montaMapa() {
   const sel = s.querySelector(".sel"); if (sel) s.append(sel);
   const nos = ar ? EST.flatMap(e => {
     const c = e.viva ? categoria(e.conf) : null, b = el("button", { class: "marc" + (c ? " f" + c.n : " vazio"), type: "button", "data-est": e.id, "aria-pressed": String(e.id === selecionada), "aria-label": c ? `${e.nome}, índice ${e.conf}, faixa ${c.nome}` : `${e.nome}, sem leitura recente`, style: `left:${e.x}%;top:${e.y}%` }, c ? String(e.conf) : "?");
-    const abre = () => { const r = b.getBoundingClientRect(); mostraDica(r.left + r.width / 2, r.top + r.height / 2, el("div", { class: "t" }, e.nome), c ? el("div", {}, el("strong", {}, `${e.conf}, ${c.nome}`)) : el("div", {}, "Sem leitura recente"), c && el("div", {}, `${POL[e.qConf].nome} define o índice.`), c && difere(e) && el("div", {}, `${POL[e.qPub].nome} marcou ${e.pub}, em verificação.`)); };
+    const abre = () => { const r = b.getBoundingClientRect(); mostraDica(r.left + r.width / 2, r.top + r.height / 2, el("div", { class: "t" }, e.nome), c ? el("div", {}, el("strong", {}, `${e.conf}, ${c.nome}`)) : el("div", {}, "Sem leitura recente"), c && el("div", {}, `${POL[e.qConf].nome} define o índice${talvezAlto(e) ? " e pode estar alto" : ""}.`), c && difere(e) && el("div", {}, `${POL[e.qPub].nome} marcou ${e.pub}, em verificação.`)); };
     b.addEventListener("click", () => { escolhe(e.id); if (e.n) escolheRegiao(e.n); });
     b.addEventListener("pointerenter", abre); b.addEventListener("pointerleave", escondeDica); b.addEventListener("focus", abre); b.addEventListener("blur", escondeDica);
     return [b, el("span", { class: "marc-nome " + e.lado, style: `left:${e.x}%;top:${e.y}%`, "aria-hidden": "true" }, e.nome)];
@@ -302,7 +309,7 @@ function arDoDia(n, dia) {
   if (dia === 0) {
     const v = n == null ? porConf()[0] : e && e.viva ? e : null, i = v ? v.conf : n == null ? null : estimado(); if (i == null) return null;
     const resto = maior(Array.from({ length: 23 - +AGORA.slice(11, 13) }, (_, k) => arNoLugar(n, somaHoras(AGORA, k + 1)))), sobe = resto != null && categoria(resto).n > categoria(i).n ? resto : null;
-    return { i, f: categoria(sobe ?? i).n, txt: (n == null ? `Agora, ${em(v)}, o maior da cidade.` : v ? `Agora, medido ${em(v)}.` : "Agora, estimado pela média das estações.") + (sobe ? ` Pode chegar a ${sobe}, faixa ${categoria(sobe).nome}, até a noite.` : "") };
+    return { i, f: categoria(sobe ?? i).n, txt: (n == null ? `Agora, ${em(v)}, o maior da cidade.` : v ? `Agora, medido ${em(v)}.` : "Agora, estimado pela média das estações.") + (v && talvezAlto(v) ? ` O ${POL[v.qConf].nome} de lá está em verificação e pode estar alto.` : "") + (sobe ? ` Pode chegar a ${sobe}, faixa ${categoria(sobe).nome}, até a noite.` : "") };
   }
   const D = previsao && previsao.dias[1], l = D ? D.todas : [], x = n == null ? D && D.pior : e && l.find(q => q.est.id === e.id), i = x ? x.iqar : n != null && l.length >= 3 ? Math.round(media(l.map(q => q.iqar))) : null;
   return i == null ? null : { i, f: categoria(i).n, txt: x ? `O maior do dia, previsto ${em(x.est)}.` : "O maior do dia, estimado pela média das estações." };
@@ -947,12 +954,18 @@ function montaFepam() {
     el("tbody", {}, [...D].reverse().slice(0, 14).map(b => el("tr", {}, el("td", {}, ddmm(b.d)), el("td", {}, POL[b.p].nome), el("td", { class: "n" }, el("span", { class: "chip f" + categoria(b.i).n }, String(b.i))), el("td", { class: "n" }, b.mov == null ? "sem leitura" : el("span", { class: "chip f" + categoria(b.mov).n }, String(b.mov))), el("td", { class: "n" }, b.c.length ? (Math.min(...b.c) === Math.max(...b.c) ? String(b.c[0]) : `${Math.min(...b.c)} a ${Math.max(...b.c)}`) : "sem leitura"))))));
 }
 function montaConfianca() {
-  const V = VALID || {}, T = V.regioes, itens = AR.verificacao, nomes = l => l.length === EST.filter(e => e.tipo === "compacta").length && l.every(id => estDe(id) && estDe(id).tipo === "compacta") ? `As ${ext(l.length)} estações compactas` : junta(l.map(id => (estDe(id) || { nome: id }).nome));
+  const V = VALID || {}, T = V.regioes, itens = AR.verificacao, saiu = AR.saiu || [], g = { dias_para_entrar: 7, dias_para_sair: 14, pontos: 20, ...AR.regra }, nomes = l => soCompactas(l) ? `${todasCompactas(l) ? "As " : ""}${todasCompactas(l) ? ext(l.length) : maius(ext(l.length))} estações compactas` : junta(l.map(id => (estDe(id) || { nome: id }).nome));
   const conta = t => { let n = 0; if (ANO) for (let d = 0; d < ANO.n; d++) { const v = maior(idsAno().map(id => ANO[t][id][d])); if (v != null && v > 80) n++; } return n; }, rp = conta("pub"), rc = conta("conf");
   $("#conf-apoio").textContent = itens.length ? "Algumas leituras não combinam com o resto da rede e precisam ser verificadas com a SMAMUS. Umas ficam fora da conta até lá, outras contam com aviso." + (rp > rc ? ` No último ano, com todas as leituras, seriam ${dias_(rp)} com ar Ruim ou pior. Sem as que estão em verificação, ${rc ? dias_(rc) : "nenhum"}. A página da SMAMUS mostra todas, por isso o número de lá pode ser outro.` : "") : "Nenhuma leitura está em verificação agora.";
   $("#verif-tab").hidden = !itens.length;
   if (itens.length) $("#verif-tab").replaceChildren(el("table", { class: "fontes" }, el("thead", {}, el("tr", {}, ["Leitura", "Onde", "Desde", "O que o painel faz", "Por quê"].map(t => el("th", {}, t)))),
-    el("tbody", {}, itens.map(v => el("tr", {}, el("td", {}, el("strong", {}, POL[v.pol].nome)), el("td", {}, nomes(v.est)), el("td", {}, ddmma(v.desde), " ", el("small", {}, `há ${dias_(diasEmVerif(v))}`)), el("td", {}, v.fora === false ? `Entra na conta, com o aviso “${v.rotulo}”` : "Fica fora da conta"), el("td", {}, v.motivo))))));
+    el("tbody", {}, itens.map(v => el("tr", {}, el("td", {}, el("strong", {}, POL[v.pol].nome)), el("td", {}, nomes(v.est)), el("td", {}, ddmma(v.desde), " ", el("small", {}, haDias(v) + (v.no_ano > diasEmVerif(v) + 2 ? `, e ${dias_(v.no_ano)} no último ano` : ""))),
+      el("td", {}, v.fora === false ? `Entra na conta, com o aviso “${v.rotulo}”` : "Fica fora da conta", " ", el("small", {}, v.tipo === "parado" ? "volta quando o sensor voltar a variar" : v.ate ? `${v.fora === false ? "o aviso sai" : "volta"} depois de ${ddmma(v.ate)}` : `${v.fora === false ? "o aviso sai" : "volta"} com mais ${dias_(Math.max(1, g.dias_para_sair - (v.acordo || 0)))} de acordo`)), el("td", {}, v.motivo))))));
+  $("#verif-saiu").hidden = !saiu.length; if (saiu.length) $("#verif-saiu").textContent = `Saíram da lista nos últimos 30 dias: ${junta(saiu.map(v => `${POL[v.pol].nome} ${deQuem([v.est])} (${ddmm(v.ate)})`))}.`;
+  $("#verif-regra").replaceChildren(...[
+    ["Quando uma leitura entra na lista", `Quando repete o mesmo valor por muitas horas, dá um valor impossível ou passa ${dias_(g.dias_para_entrar)} seguidos longe da Unidade Móvel ou da Fepam. Longe é mais que o dobro, ou menos da metade, com mais de ${g.pontos} pontos de diferença. As compactas são do mesmo tipo: quando duas ficam longe, as cinco entram.`],
+    ["Quando ela fica fora da conta", "Quando está parada, ou alta demais sem que a Fepam ou o satélite confirmem. Nos outros casos ela conta, com aviso, para o painel não esconder ar ruim."],
+    ["Quando ela sai da lista", `Depois de ${dias_(g.dias_para_sair)} de acordo, ou quando a SMAMUS confirmar. Se discordar de novo, volta no mesmo dia.`]].map(([t, p]) => el("div", {}, el("h3", {}, t), el("p", {}, p))));
   montaAnalise();
   $("#estim-1").textContent = T ? `Testamos escondendo uma estação por vez, hora a hora, de ${ddmma(T.de)} a ${ddmma(T.ate)}. A média das outras errou ${nf(T.erro, T.erro % 1 ? 1 : 0)} pontos do índice, em média, e acertou a faixa em ${nf(T.mesma)}% das horas.` : "";
   $("#estim-2").textContent = T ? `O ponto fraco são os episódios de um lugar só. Quando a estação escondida saiu da faixa Boa, a média das outras percebeu em ${nf(T.pega)}% das horas.` : "";

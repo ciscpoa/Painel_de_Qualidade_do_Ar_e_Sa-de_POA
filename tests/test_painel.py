@@ -4,11 +4,14 @@ import io
 import json
 import sqlite3
 import struct
+import sys
+import types
 import zipfile
 
 import numpy as np
 import pytest
 
+import ar
 import atualizar_ar
 from ar import calor, caminho, fepam, helper, historico, iqar, queimadas, regioes, smamus, testes_do_ano, vento
 from ar.config import ESTACOES, PASTA_PAGINA
@@ -71,14 +74,6 @@ def test_indice_publicado_quando_um_poluente_atrasa(monkeypatch):
     assert [x["pub"] for x in e] == [33, 20, 9, None]
 
 
-def test_sensor_parado_em_zero():
-    s = {e: {p: [5] * 72 for p in ("mp25", "mp10", "o3", "no2", "so2", "co")} for e in ESTACOES}
-    s["movel"]["no2"] = [4] * 10 + [0] * 62
-    s["upa"]["so2"] = [0] * 72          # em dia limpo o SO2 fica em zero de verdade
-    r = historico.parados(s, "2026-12-19T00:00")
-    assert [(i["estacoes"], i["poluente"], i["desde"]) for i in r] == [(["movel"], "no2", "2026-12-19T10:00")]
-
-
 def test_verificacao_termina_na_data():
     v = Verificacao([{"estacoes": ["upa"], "poluente": "so2", "desde": "2026-03-17", "ate": "2026-12-01"}])
     assert v.vale("upa", "so2", "2026-12-01T23:00") and not v.vale("upa", "so2", "2026-12-02T00:00") and not v.vale("upa", "so2", "2026-03-16T23:00")
@@ -86,12 +81,46 @@ def test_verificacao_termina_na_data():
 
 def test_leitura_com_aviso_continua_no_indice():
     v = Verificacao([{"estacoes": ["movel"], "poluente": "mp25", "efeito": "aviso", "rotulo": "em observação", "desde": "2026-02-10"},
-                     {"estacoes": ["upa"], "poluente": "so2", "efeito": "fora", "desde": "2026-03-17"}])
-    assert not v.vale("movel", "mp25", "2026-12-23T10:00") and v.vale("upa", "so2", "2026-12-23T10:00")
-    assert [(i["est"], i["fora"], i["rotulo"]) for i in v.ativos("2026-12-23T10:00")] == [(["movel"], False, "em observação"), (["upa"], True, "em verificação")]
-    # O sensor parado em zero sai do índice mesmo quando já havia um aviso para ele.
-    parado = {"estacoes": ["movel"], "poluente": "mp25", "desde": "2026-12-22T00:00", "ate": None, "motivo": "", "automatico": True}
-    assert v.soma([parado]).vale("movel", "mp25", "2026-12-23T10:00")
+                     {"estacoes": ["upa"], "poluente": "so2", "efeito": "fora", "desde": "2026-03-17"},
+                     {"estacoes": ["amrigs"], "poluente": "so2", "efeito": "confirmada", "desde": "2026-03-17"}])
+    assert not v.vale("movel", "mp25", "2026-12-23T10:00") and v.vale("upa", "so2", "2026-12-23T10:00") and not v.vale("amrigs", "so2", "2026-12-23T10:00")
+    assert [i["estacoes"] for i in v.ativos("2026-12-23T10:00")] == [["movel"], ["upa"]]
+
+
+def test_so2_do_satelite_so_dos_dias_terminados(monkeypatch, tmp_path):
+    import atualizar_satelite as sat
+    monkeypatch.setattr(sat, "SO2", tmp_path / "so2.csv")
+    as_ = lambda hora: dt.datetime(2026, 12, 23, hora, tzinfo=sat.FUSO)
+    sat.SO2.write_text("data,so2_du,passagens\n2026-12-22,,0\n", encoding="utf-8")         # dia nublado, já lido
+    assert [d.day for d in sat.dias_do_so2(as_(15))[:2]] == [21, 20] and [d.day for d in sat.dias_do_so2(as_(20))[:2]] == [23, 21]
+    # O dia que falhou fica aberto para a próxima rodada.
+    lido = {21: (0.1234, 1), 20: (None, 0)}
+    falso = types.SimpleNamespace(so2=None, em_paralelo=lambda f, dias: {d: lido.get(d.day, RuntimeError("sem rede")) for d in dias})
+    monkeypatch.setitem(sys.modules, "ar.sentinela", falso)
+    monkeypatch.setattr(ar, "sentinela", falso, raising=False)
+    sat.atualiza_so2(as_(15))
+    assert sat.SO2.read_text(encoding="utf-8") == "data,so2_du,passagens\n2026-12-20,,0\n2026-12-21,0.123,1\n2026-12-22,,0\n" and sat.dias_do_so2(as_(15))[0].day == 19
+    monkeypatch.setattr(atualizar_ar.regra, "SATELITE", sat.SO2)
+    assert atualizar_ar.regra.le_so2() == {"2026-12-21": 0.123}
+
+
+def test_so2_em_dobson_e_sem_trecho_nublado(monkeypatch):
+    sentinela = pytest.importorskip("ar.sentinela", exc_type=ImportError)
+    limpo, nublado = np.full((10, 10), 446.15e-6), np.full((10, 10), np.nan)
+    nublado[:2] = 9e-3
+    monkeypatch.setattr(sentinela, "passagens", lambda *a: {"1": [(None, limpo, None, None), (None, nublado, None, None)]})
+    assert sentinela.so2(None) == (1.0, 1)
+    monkeypatch.setattr(sentinela, "passagens", lambda *a: {"1": [(None, nublado, None, None)]})
+    assert sentinela.so2(None) == (None, 0)
+
+
+def test_painel_segue_se_a_regra_falhar(monkeypatch):
+    def quebra(fim):
+        raise RuntimeError("teste")
+    monkeypatch.setattr(atualizar_ar.regra, "lista", quebra)
+    antes = {"verificacao": [{"pol": "so2"}], "fora": [{"e": "upa", "p": "so2", "de": "2026-12-20", "ate": None}]}
+    ver, lista = atualizar_ar.verifica(antes, "2026-12-17T00:00", "2026-12-23T15:00")
+    assert ver.vale("upa", "so2", "2026-12-23T15:00") and lista["verificacao"] == antes["verificacao"] and lista["regra"]["dias_para_sair"] == 14
 
 
 def test_estacoes_nas_regioes_certas():

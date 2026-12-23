@@ -1,7 +1,8 @@
 """Guarda as leituras hora a hora e o maior índice de cada dia.
 
 dados/horario/AAAA-MM.csv   uma linha por hora e estação, com o índice de cada poluente
-dados/diario.csv            maior índice do dia por estação, publicado e conferido
+dados/diario.csv            maior índice do dia por estação, com todas as leituras (publicado) e sem as que estão fora da
+                            conta (conferido), que é o número do painel
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import io
 from pathlib import Path
 
 from . import rede
-from .config import ESTACOES, HORAS_ZERO_SEGUIDAS, PASTA_HISTORICO, POLUENTES
+from .config import ESTACOES, PASTA_HISTORICO, POLUENTES
 from .verificacao import Verificacao
 
 CANAIS = (*POLUENTES, "iqar")
@@ -39,6 +40,11 @@ def le(inicio: str, fim: str, pasta: Path = PASTA_HISTORICO) -> dict[tuple[str, 
                         saida[(x["hora"], x["estacao"])] = {**{c: int(x[c]) for c in CANAIS if x.get(c) not in (None, "")}, "fonte": x.get("fonte") or ""}
         mes = (mes + timedelta(days=32)).replace(day=1)
     return saida
+
+
+def primeira_hora(pasta: Path = PASTA_HISTORICO) -> str:
+    """Começo do mês mais antigo que está guardado."""
+    return f"{min(a.stem for a in (pasta / 'horario').glob('*.csv'))}-01T00:00"
 
 
 def junta(novas: Linhas, fonte: str, substitui: bool, pasta: Path = PASTA_HISTORICO) -> int:
@@ -85,25 +91,6 @@ def series(inicio: str, n: int, pasta: Path = PASTA_HISTORICO) -> dict[str, dict
     horas = [somar_horas(inicio, i) for i in range(n)]
     tem = le(horas[0], horas[-1], pasta)
     return {e: {p: [tem.get((h, e), {}).get(p) for h in horas] for p in POLUENTES} for e in ESTACOES}
-
-
-def parados(sers: dict[str, dict[str, list]], inicio: str) -> list[dict]:
-    """Canais em zero há muitas horas seguidas, até a última leitura. Sensor parado não é ar limpo."""
-    saida = []
-    for est, canais in sers.items():
-        for pol, minimo in HORAS_ZERO_SEGUIDAS.items():
-            v = canais[pol]
-            com = [i for i, x in enumerate(v) if x is not None]
-            q = 0
-            for i in reversed(com):
-                if v[i] != 0:
-                    break
-                q += 1
-            if q >= minimo:
-                desde = somar_horas(inicio, com[-q])
-                saida.append({"estacoes": [est], "poluente": pol, "desde": desde, "ate": None,
-                              "motivo": f"Índice parado em zero desde as {int(desde[11:13])}h desse dia.", "automatico": True})
-    return saida
 
 
 def le_diario(pasta: Path = PASTA_HISTORICO) -> dict[tuple[str, str], dict]:

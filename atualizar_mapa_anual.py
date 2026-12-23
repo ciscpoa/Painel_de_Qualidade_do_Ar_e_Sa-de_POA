@@ -1,7 +1,7 @@
 """Mapa de MP2,5 de longo prazo e testes com um ano de leituras. Roda uma vez por mês.
 
-As leituras do ano ficam guardadas hora a hora em dados/horario/, e o índice de cada dia é refeito com a lista
-de verificação que está valendo.
+As leituras do ano ficam guardadas hora a hora em dados/horario/, e o índice de cada dia é refeito com a regra da
+verificação (ar/regra.py).
 
     python atualizar_mapa_anual.py            refaz os testes e, se saiu um ano novo do SatPM, o mapa
     python atualizar_mapa_anual.py --mapa     refaz o mapa mesmo sem ano novo
@@ -14,10 +14,9 @@ from functools import cache
 import sys
 import warnings
 
-from ar import historico, rede, regioes, satpm, testes_do_ano as t
+from ar import historico, rede, regioes, regra, satpm, testes_do_ano as t
 from ar.config import FUSO, PASTA_PAGINA
 from ar.mapa import Mapa
-from ar.verificacao import Verificacao
 
 warnings.simplefilter("ignore", RuntimeWarning)
 MAPA, TESTES, REGIOES = PASTA_PAGINA / "satelite.json", PASTA_PAGINA / "validacao.json", PASTA_PAGINA / "regioes.json"
@@ -68,7 +67,7 @@ def main() -> int:
 
     fim = hoje - timedelta(days=1)
     t0, ano = t.le_ano(fim)
-    ver = Verificacao.carrega()
+    ver = regra.lista(f"{fim.isoformat()}T23:00")
     historico.atualiza_diario(t0, f"{fim.isoformat()}T23:00", ver)
     conf = t.conferido(t0, ano, ver)
     n = len(ano["movel"]["o3"])

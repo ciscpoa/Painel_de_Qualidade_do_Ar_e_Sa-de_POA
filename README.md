@@ -6,8 +6,8 @@ cada estação, o que fazer hoje por região e por público, o melhor horário p
 
 **Endereço:** https://ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/
 
-A página é uma só para todos, e cada estação tem um número só. A leitura que não combina com o resto da
-rede fica fora da conta, e o painel mostra qual foi, há quantos dias e por quê.
+A página é uma só para todos, e cada estação tem um número só. A leitura parada, ou alta demais sem que
+nada a confirme, fica fora da conta. O painel mostra qual foi, há quantos dias e por quê.
 
 O painel está em fase de teste. A linha `robots` no começo do `docs/index.html` pede aos buscadores
 que não o mostrem. Apague essa linha quando ele for divulgado.
@@ -21,12 +21,12 @@ bom e mostra o horário dele.
 | Arquivo | O que faz | Quando |
 | --- | --- | --- |
 | `atualizar_ar.py` | Estações da Helper, boletim da Fepam, previsão do CAMS, vento, caminho do ar e reserva do calor | A cada rodada |
-| `atualizar_satelite.py` | Sinal de fumaça e NO₂ do Sentinel-5P, queimadas do INPE | A cada rodada, só quando há dado novo |
+| `atualizar_satelite.py` | Sinal de fumaça, NO₂ e SO₂ do Sentinel-5P, queimadas do INPE | A cada rodada, só quando há dado novo |
 | `atualizar_mapa_anual.py` | MP2,5 de longo prazo do SatPM, moradores e calor do chão por região, e os testes com um ano de leituras | Uma vez por mês, ou à mão |
 | `ar/` | As contas e a leitura de cada fonte | |
 | `docs/` | A página, `index.html`, `estilo.css` e `app.js` | |
 | `docs/dados/` | Os arquivos que a página lê | |
-| `dados/` | O histórico, em CSV que abre no Excel. `horario/` tem o ano inteiro hora a hora, `diario.csv` o índice de cada dia e `fepam.csv` os boletins da Fepam | |
+| `dados/` | O histórico, em CSV que abre no Excel. `horario/` tem o ano inteiro hora a hora, `diario.csv` o índice de cada dia, `fepam.csv` os boletins da Fepam e `verificacao_regra.csv` o que entrou e saiu da verificação | |
 | `tests/` | Testes das contas, rodam antes de cada publicação | |
 | `notebooks/` | O mapa de satélite passo a passo, para Colab ou VS Code | |
 
@@ -69,14 +69,51 @@ qualidade do ar* e clique em **Run workflow**.
 
 ## Leituras em verificação
 
-O índice que o painel mostra deixa de fora as leituras que não combinam com o resto da rede. A lista fica em
-`dados/verificacao.json` e pode ser editada direto no GitHub. Os dois números continuam nos arquivos de
-`dados/diario.csv`, na coluna `publicado` (com todas as leituras) e na coluna `conferido` (o que o painel mostra).
+O índice que o painel mostra deixa de fora as leituras que não merecem confiança. Quem decide é uma regra
+automática, em `ar/regra.py`, refeita do zero a cada rodada com todas as leituras guardadas. A equipe manda
+mais que ela.
 
-- Com `"efeito": "fora"` a leitura sai da conta. Com `"efeito": "aviso"` ela conta e a página mostra o texto de `"rotulo"` ao lado.
-- Para tirar uma leitura da lista, preencha `"ate"` com o último dia em que ela esteve errada, ou apague o item.
-- Para incluir, copie um item e troque as estações, o poluente, a data e o motivo.
-- Um sensor parado em zero entra sozinho e sai sozinho quando volta a medir.
+**Entra na lista** a leitura que:
+
+- **parou**, e repete o mesmo valor por muitas horas. Em zero, 24 horas nas partículas e no O₃ e 48 no NO₂.
+  Em outro valor, 72 horas no MP2,5, 120 no MP10, 36 no O₃ e 48 no NO₂. O SO₂ e o CO não contam, porque em
+  dia limpo eles ficam em zero de verdade.
+- **é impossível**, com o MP2,5 acima do MP10 da mesma estação em 5 horas ou mais do dia. O MP10 já inclui o MP2,5.
+- **discorda** por 7 dias seguidos. Cada dia é comparado com o boletim da Fepam, quando ele traz aquele
+  poluente, e com a Unidade Móvel nos outros dias. Discordar é dar mais que o dobro, ou menos da metade, com
+  mais de 20 pontos do índice de diferença no maior valor do dia.
+
+As cinco compactas são do mesmo tipo e já erraram juntas. Quando duas discordam do mesmo lado, as cinco entram.
+
+**Fica fora da conta** só a leitura parada, ou a alta demais que tenha prova contra ela. A prova é a Fepam, com
+três boletins ou mais em 14 dias, ou o satélite no caso do SO₂, quando ele vê menos de um terço do que as
+compactas fariam esperar na média de 7 dias. Sem prova a leitura conta, com o aviso "pode estar alto", para o
+painel não esconder ar ruim. A baixa demais conta com o aviso "pode estar baixo", porque tirá-la só baixaria o número.
+
+**Sai da lista** depois de 14 dias de acordo, ou quando a SMAMUS confirmar. A que parou sai na hora em que volta a
+variar. A que discordar de novo dentro de um ano volta no mesmo dia, e fica fora da conta se já tinha ficado.
+
+### O que a equipe pode mudar
+
+Tudo fica em `dados/verificacao.json`, que pode ser editado direto no GitHub:
+
+- **Os prazos e os limites**, na parte `"regra"`.
+- **Pôr uma leitura na lista.** Copie um item e troque as estações, o poluente, a data e o motivo. Com
+  `"efeito": "fora"` ela sai da conta. Com `"efeito": "aviso"` ela conta, e a página mostra o texto de `"rotulo"`
+  ao lado. Ela sai pela mesma regra, ou no dia escrito em `"ate"`.
+- **Confirmar uma leitura.** Quando a SMAMUS disser que ela está certa, crie um item como este. A regra não mexe
+  mais nela a partir da data:
+
+```json
+{"estacoes": ["saocarlos"], "poluente": "so2", "efeito": "confirmada", "desde": "2026-12-22"}
+```
+
+A mudança aparece no painel em poucos minutos e refaz os últimos 35 dias. Para refazer o calendário do ano
+inteiro, abra **Actions** e rode *Mapa anual e testes*, que também roda sozinho no dia 5 de cada mês.
+
+O diário fica em `dados/verificacao_regra.csv`, com o que entrou, quando saiu e se foi a regra ou a equipe. Os dois
+números de cada dia continuam em `dados/diario.csv`, na coluna `publicado` (com todas as leituras) e na coluna
+`conferido` (o que o painel mostra).
 
 Nomes usados nos arquivos: `amrigs`, `movel` (Unidade Móvel), `upa` (UPA Moacyr Scliar), `restinga`,
 `rodoviaria`, `saocarlos`. Poluentes: `mp25`, `mp10`, `o3`, `no2`, `so2`, `co`.
@@ -92,7 +129,7 @@ Nomes usados nos arquivos: `amrigs`, `movel` (Unidade Móvel), `upa` (UPA Moacyr
 | Vento e caminho do ar | ECMWF, via Open-Meteo (CC BY 4.0) | O caminho pede vento em 182 pontos, por isso é refeito a cada seis horas. Contornos do Natural Earth, em `docs/dados/america.json` |
 | Vento do último ano | Arquivo histórico do Open-Meteo (CC BY 4.0) | Só para o teste mensal de vento e poluente |
 | Calor, chuva, sol e rajadas | Painel de Sensação Térmica do CISC | Lido na hora em que a página abre |
-| Fumaça e NO₂ | Sentinel-5P, do Copernicus, pelo acervo público na AWS (`meeo-s5p`) | Sem cadastro. Contém dados modificados do Copernicus Sentinel |
+| Fumaça, NO₂ e SO₂ | Sentinel-5P, do Copernicus, pelo acervo público na AWS (`meeo-s5p`) | Sem cadastro. O SO₂ não aparece na página, só serve de prova para a regra da verificação. Contém dados modificados do Copernicus Sentinel |
 | Queimadas | Programa Queimadas, do INPE | Arquivo diário da América do Sul |
 | MP2,5 de longo prazo | SatPM V6.GL.03, Universidade de Washington em St. Louis (CC BY 4.0) | Médias anuais desde 1998, células de cerca de 1 km |
 | Moradores por região | Censo 2022, do IBGE | Soma de 2.744 setores, cada um na região onde fica o centro dele. O total bate com o oficial, 1.332.845 |
@@ -133,6 +170,8 @@ são os números do ano até 22/12/2026.
 | Algum poluente sobe com vento de um lado? | O SO₂, com vento noroeste, fica 42% acima do normal (15 dias). Nos outros nenhum lado se destaca |
 | O aviso de fumaça prevista dispara à toa? | Não. No último ano nenhum dia chegou a 0,5 (o maior foi 0,42). Entre 15/08 e 30/09/2024 foram 28 dias de 47 |
 | Satélite e estações compactas concordam no MP2,5? | Não. O satélite dá 12,4 µg/m³ (média de 2022 a 2024) e as compactas mediram 5,7 no último ano. A Unidade Móvel mediu 15,4. Vale confirmar com a comparação lado a lado |
+| A regra da verificação acerta sozinha? | Sim. Com todas as leituras, o ano até 23/12/2026 teria 169 dias com ar Ruim ou pior. Com a regra, sem nenhuma marca da equipe, são 5, os mesmos da lista feita à mão, e só um dia muda de faixa. Refeita dia a dia, sem ver o futuro, deixaria 11, porque levou três semanas para ter prova contra o SO₂ das compactas. Em O₃, NO₂, CO e MP10 só marcou sensor parado |
+| O satélite serve de prova para o SO₂? | Sim, para a cidade toda. Em 191 dias em que as compactas fariam esperar mais de 0,6 unidade Dobson, ele viu 0,11 em média, e o esperado era 1,35. Não enxerga um pico ao lado de uma estação só |
 | Nosso número combina com o da Fepam? | Em 22/12/2026 a Fepam deu 47, a Unidade Móvel 38 e as compactas de 13 a 22. A comparação começou nesse dia e fica em `dados/fepam.csv` |
 
 ## Rodar no computador

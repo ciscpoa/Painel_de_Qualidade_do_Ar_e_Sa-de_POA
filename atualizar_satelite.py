@@ -1,4 +1,4 @@
-"""Satélite do dia: fumaça e NO2 do Sentinel-5P e queimadas do INPE.
+"""Satélite do dia: fumaça, NO2 e SO2 do Sentinel-5P e queimadas do INPE.
 
 Roda junto com a coleta das estações, mas só trabalha quando pode haver dado novo. Se ficar dias sem
 rodar, ele mesmo busca os dias que faltam.
@@ -20,6 +20,7 @@ from ar.config import FUSO, PASTA_HISTORICO, PASTA_PAGINA
 SAIDA = PASTA_PAGINA / "satelite_diario.json"
 PASTA = PASTA_HISTORICO / "satelite"
 DIAS = PASTA / "sentinela.csv"
+SO2 = PASTA / "so2.csv"
 CAMPOS = ("data", "aerossol", "hora", "passagens", "passagens_no2", "fechado")
 JANELA = 30              # dias da média de NO2 e do gráfico de fumaça
 HORA_PRIMEIRA, HORA_ULTIMA = 14, 20      # quando os arquivos de hoje aparecem no acervo
@@ -38,6 +39,17 @@ def dias_do_sentinela(agora: datetime) -> list[date]:
     hoje = agora.date()
     return [d for d in (hoje - timedelta(days=i) for i in range(JANELA + 1))
             if d.isoformat() not in prontos and (d < hoje or agora.hour >= HORA_PRIMEIRA)]
+
+
+def _le_so2() -> dict[str, str]:
+    """As linhas do arquivo, por dia. O dia sem céu limpo também tem linha, com o valor em branco."""
+    return {l[:10]: l for l in SO2.read_text(encoding="utf-8").splitlines()[1:]} if SO2.exists() else {}
+
+
+def dias_do_so2(agora: datetime) -> list[date]:
+    """Os dias terminados que ainda não foram lidos."""
+    prontos, ultimo = _le_so2(), agora.date() - timedelta(days=agora.hour < HORA_ULTIMA)
+    return [d for d in (ultimo - timedelta(days=i) for i in range(JANELA)) if d.isoformat() not in prontos]
 
 
 def hora_das_queimadas(agora: datetime) -> bool:
@@ -82,6 +94,19 @@ def atualiza_sentinela(agora: datetime) -> None:
     w.writerows(dias[d] for d in sorted(dias))
     rede.grava(DIAS, t.getvalue())
     print(f"Sentinel-5P: {len(alvo)} dia(s) consultado(s), {sum(isinstance(v, dict) for v in fumaca.values())} com o índice de fumaça.")
+
+
+def atualiza_so2(agora: datetime) -> None:
+    """Guarda o SO2 do satélite, que a regra da verificação compara com o das estações compactas."""
+    alvo = dias_do_so2(agora)
+    if not alvo:
+        return
+    from ar import sentinela
+
+    r = {d.isoformat(): v for d, v in sentinela.em_paralelo(sentinela.so2, alvo).items() if not isinstance(v, Exception)}
+    linhas = _le_so2() | {d: f"{d},{'' if v is None else f'{v:.3f}'},{n}" for d, (v, n) in r.items()}
+    rede.grava(SO2, "data,so2_du,passagens\n" + "".join(linhas[d] + "\n" for d in sorted(linhas)))
+    print(f"SO2 do satélite: {len(r)} de {len(alvo)} dia(s) lido(s), {sum(v is not None for v, _ in r.values())} com céu limpo.")
 
 
 def atualiza_queimadas(agora: datetime) -> bool:
@@ -147,7 +172,7 @@ def media_no2(agora: datetime) -> dict | None:
 def main() -> int:
     agora = datetime.now(FUSO)
     if "--precisa" in sys.argv:
-        print("precisa=" + ("sim" if dias_do_sentinela(agora) or hora_das_queimadas(agora) else "nao"))
+        print("precisa=" + ("sim" if dias_do_sentinela(agora) or dias_do_so2(agora) or hora_das_queimadas(agora) else "nao"))
         return 0
     antes = rede.le_json(SAIDA) or {}
     carimbo = agora.strftime("%Y-%m-%dT%H:%M")
@@ -168,6 +193,11 @@ def main() -> int:
         gas = media_no2(agora) or gas
     except Exception as e:  # noqa: BLE001
         print(f"::warning::Sentinel-5P: {type(e).__name__}: {e}")
+        problema = 1
+    try:
+        atualiza_so2(agora)
+    except Exception as e:  # noqa: BLE001
+        print(f"::warning::SO2 do satélite: {type(e).__name__}: {e}")
         problema = 1
 
     dias = le_dias()

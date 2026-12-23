@@ -343,6 +343,9 @@ footer p { margin: 0 0 8px; } footer a { color: #00666d; }
 @media (min-width: 900px) { .sobra { grid-template-columns: 1fr 1fr; } }
 
 /* Quanto dá para confiar */
+#verif-saiu { margin: 10px 2px 0; }
+.regra-verif { margin: 22px 0 26px; display: grid; gap: 18px 36px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.regra-verif h3 { margin: 0; font-size: 17px; line-height: 1.3; } .regra-verif p { margin: 5px 0 0; }
 .verifs { display: grid; gap: 26px 40px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); }
 .verif-c h3 { margin: 0; font-size: 19px; line-height: 1.3; } .verif-c > p { margin: 6px 0 0; } .verif-c .ajuda { margin: 14px 0 2px; }
 .verif-c .graf-area { margin-top: 4px; }

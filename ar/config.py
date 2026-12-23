@@ -55,5 +55,10 @@ HORAS_LEITURA_ANTIGA = 4
 # Um canal parado em zero por este tempo é tratado como sensor sem dado. SO2 e CO ficam de fora,
 # porque em dia limpo o índice deles é zero de verdade.
 HORAS_ZERO_SEGUIDAS = {"mp25": 24, "mp10": 24, "o3": 24, "no2": 48}
+# O mesmo para um valor qualquer que se repete. Cada limite é maior do que a repetição mais longa de um sensor bom no
+# ano até 23/12/2026: 55 horas no MP2,5, 81 no MP10, 23 no O3 e 25 no NO2.
+HORAS_REPETIDAS = {"mp25": 72, "mp10": 120, "o3": 36, "no2": 48}
+# A estação com que as outras são comparadas.
+REFERENCIA = "movel"
 # Horas de histórico que vão para a página. A regra europeia usa os 4 dias anteriores.
 HORAS_NA_PAGINA = 7 * 24

@@ -1,14 +1,14 @@
 {
- "como_usar": "Cada item é uma leitura em verificação. Com \"efeito\": \"fora\", ela sai do índice conferido. Com \"efeito\": \"aviso\", ela continua no índice e a página avisa. Quando a SMAMUS confirmar a leitura, preencha 'ate' com o último dia em verificação (AAAA-MM-DD) ou apague o item. Sensor parado em zero por 24 horas entra sozinho, sem precisar estar aqui.",
+ "como_usar": "Aqui a equipe manda mais que a regra automática. Cada item diz a estação, o poluente e a data (AAAA-MM-DD). Com \"efeito\": \"fora\", a leitura sai da conta. Com \"aviso\", ela conta e a página avisa. Com \"confirmada\", a leitura está certa e a regra não mexe mais nela a partir de \"desde\". O que é marcado aqui sai pela mesma regra, depois dos dias de acordo, ou no dia escrito em \"ate\". A explicação completa está no README.",
+ "regra": {
+  "dias_para_entrar": 7,
+  "dias_para_sair": 14,
+  "pontos": 20,
+  "vezes": 2
+ },
  "itens": [
   {
-   "estacoes": [
-    "upa",
-    "restinga",
-    "rodoviaria",
-    "amrigs",
-    "saocarlos"
-   ],
+   "estacoes": ["upa", "restinga", "rodoviaria", "amrigs", "saocarlos"],
    "poluente": "so2",
    "efeito": "fora",
    "desde": "2026-03-17",
@@ -16,30 +16,13 @@
    "motivo": "Subiu nas cinco estações na mesma semana e a Unidade Móvel não acompanhou."
   },
   {
-   "estacoes": [
-    "upa",
-    "restinga",
-    "rodoviaria",
-    "amrigs",
-    "saocarlos"
-   ],
+   "estacoes": ["upa", "restinga", "rodoviaria", "amrigs", "saocarlos"],
    "poluente": "mp25",
    "efeito": "aviso",
    "rotulo": "pode estar baixo",
    "desde": "2026-02-10",
    "ate": null,
-   "motivo": "Marcam cerca de um terço da Unidade Móvel, e em 22/12/2026 a estação da Fepam também ficou bem acima delas."
-  },
-  {
-   "estacoes": [
-    "movel"
-   ],
-   "poluente": "mp25",
-   "efeito": "aviso",
-   "rotulo": "em observação",
-   "desde": "2026-02-10",
-   "ate": null,
-   "motivo": "Voltou ao índice em 23/12/2026, porque ficou perto da estação da Fepam. Em parte das horas ainda passa do MP10 da mesma estação, o que não é possível."
+   "motivo": "Marcam cerca de um terço da Unidade Móvel."
   }
  ]
 }

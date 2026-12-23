@@ -1,9 +1,10 @@
 """Sentinel-5P (Copernicus) sobre Porto Alegre, pelo acervo público da AWS, sem cadastro.
 
-O satélite passa uma ou duas vezes por dia, entre 13h e 15h30. Usamos duas medidas:
+O satélite passa uma ou duas vezes por dia, entre 13h e 15h30. Usamos três medidas:
   AER_AI  índice de aerossol no ultravioleta. Fumaça de queimada e poeira dão valor positivo.
   NO2     dióxido de nitrogênio na coluna de ar, de escapamento e indústria. Entra na média de 30 dias.
-As duas olham a coluna de ar inteira, e não o ar na altura da rua.
+  SO2     dióxido de enxofre na coluna de ar. Não aparece na página: serve de prova para a regra da verificação (ar/regra.py).
+As três olham a coluna de ar inteira, e não o ar na altura da rua.
 
 O acervo (Registry of Open Data on AWS, balde meeo-s5p) guarda cada trecho de 5 minutos da órbita já
 em grade de latitude e longitude. O trecho certo é achado pelo cabeçalho, sem baixar o arquivo todo.
@@ -25,13 +26,16 @@ from .config import FUSO
 
 warnings.simplefilter("ignore", NotGeoreferencedWarning)
 ACERVO = "https://meeo-s5p.s3.amazonaws.com/"
-PRODUTOS = {"fumaca": ("L2__AER_AI", "PRODUCT_aerosol_index_340_380"), "no2": ("L2__NO2___", "PRODUCT_nitrogendioxide_tropospheric_column")}
+PRODUTOS = {"fumaca": ("L2__AER_AI", "PRODUCT_aerosol_index_340_380"), "no2": ("L2__NO2___", "PRODUCT_nitrogendioxide_tropospheric_column"),
+            "so2": ("L2__SO2___", "PRODUCT_sulfurdioxide_total_vertical_column")}
 HORAS_UTC = ("16", "17", "18")                    # passagens sobre Porto Alegre
 CAIXA_FUMACA = (-51.7, -30.5, -50.7, -29.6)       # oeste, sul, leste, norte
 CAIXA_NO2 = (-51.36, -30.30, -51.00, -29.92)
 PASSO_NO2 = 0.02
-QA_MINIMO = {"fumaca": 0, "no2": 75}              # o guia do produto pede qualidade acima de 0,75 no NO2
+QA_MINIMO = {"fumaca": 0, "no2": 75, "so2": 50}   # o guia de cada produto pede qualidade acima de 0,75 no NO2 e de 0,5 no SO2
 COBERTURA_MINIMA = 0.5
+COBERTURA_SO2 = 0.3
+UMOL_POR_DU = 446.15                              # 1 unidade Dobson em µmol/m²
 SEM_DADO = -9999.0
 _sessao = requests.Session()
 
@@ -136,6 +140,12 @@ def no2(dia: date) -> list[list[int | None]]:
         if np.isfinite(g).mean() >= .2:
             saida.append([None if not np.isfinite(v) else int(round(v * 1e6)) for v in g.ravel()])
     return saida
+
+
+def so2(dia: date) -> tuple[float | None, int]:
+    """SO2 médio sobre a cidade, em unidades Dobson, e em quantos trechos havia céu limpo para medir."""
+    bons = [a[np.isfinite(a)] for trechos in passagens(dia, "so2", CAIXA_NO2).values() for _, a, _, _ in trechos if np.isfinite(a).mean() >= COBERTURA_SO2]
+    return (round(float(np.concatenate(bons).mean()) * 1e6 / UMOL_POR_DU, 3) if bons else None), len(bons)
 
 
 def em_paralelo(funcao, dias: list[date], fios: int = 8) -> dict[date, object]:
