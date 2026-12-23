@@ -22,8 +22,8 @@ COMPACTAS = [e for e, c in ESTACOES.items() if c["tipo"] == "compacta"]
 JANELA = {"o3": (8, 3 / 4), "mp25": (24, 2 / 3)}
 
 
-def le_ano(fim: date) -> tuple[str, dict[str, dict[str, np.ndarray]]]:
-    """Índices de um ano, hora a hora, sem o canal que ficou parado em zero."""
+def le_ano(fim: date, guarda: bool = True) -> tuple[str, dict[str, dict[str, np.ndarray]]]:
+    """Índices de um ano, hora a hora, sem o canal que ficou parado em zero. O que faltava no histórico fica guardado em dados/horario/."""
     ini = fim - timedelta(days=365)
     linhas: dict = {}
     a = ini
@@ -32,6 +32,8 @@ def le_ano(fim: date) -> tuple[str, dict[str, dict[str, np.ndarray]]]:
         linhas.update(smamus.consulta(a, b))
         a = b + timedelta(days=1)
         time.sleep(1)
+    if guarda:
+        print(f"Histórico por hora: {historico.junta(linhas, 'smamus', substitui=False)} valores que faltavam.")
     n = (fim - ini).days * 24 + 24
     t0 = f"{ini.isoformat()}T00:00"
     pos = {historico.somar_horas(t0, i): i for i in range(n)}

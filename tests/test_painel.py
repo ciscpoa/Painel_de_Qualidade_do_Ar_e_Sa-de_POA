@@ -79,6 +79,16 @@ def test_verificacao_termina_na_data():
     assert v.vale("upa", "so2", "2026-12-01T23:00") and not v.vale("upa", "so2", "2026-12-02T00:00") and not v.vale("upa", "so2", "2026-03-16T23:00")
 
 
+def test_leitura_com_aviso_continua_no_indice():
+    v = Verificacao([{"estacoes": ["movel"], "poluente": "mp25", "efeito": "aviso", "rotulo": "em observação", "desde": "2026-02-10"},
+                     {"estacoes": ["upa"], "poluente": "so2", "efeito": "fora", "desde": "2026-03-17"}])
+    assert not v.vale("movel", "mp25", "2026-12-23T10:00") and v.vale("upa", "so2", "2026-12-23T10:00")
+    assert [(i["est"], i["fora"], i["rotulo"]) for i in v.ativos("2026-12-23T10:00")] == [(["movel"], False, "em observação"), (["upa"], True, "em verificação")]
+    # O sensor parado em zero sai do índice mesmo quando já havia um aviso para ele.
+    parado = {"estacoes": ["movel"], "poluente": "mp25", "desde": "2026-12-22T00:00", "ate": None, "motivo": "", "automatico": True}
+    assert v.soma([parado]).vale("movel", "mp25", "2026-12-23T10:00")
+
+
 def test_estacoes_nas_regioes_certas():
     m = Mapa.carrega()
     r = {e: m.regiao(c["lat"], c["lon"])["nome"] for e, c in ESTACOES.items()}

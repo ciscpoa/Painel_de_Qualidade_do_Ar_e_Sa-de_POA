@@ -91,8 +91,10 @@ let calor = { dias: [] }, calorReg = { quando: null, r: {} }, brutoAr = null, pr
 let modo = "conf", selecionada = null, noMapa = "ar", regiao = null, noSat = "mp25", poluente = "o3", estGraf = null, emTabela = false;
 
 const HORAS_VELHA = 4, BASE = ["mp25", "mp10", "o3"];
-/* A leitura está em verificação nesta hora? Sem hora, vale agora. */
-const emVerif = (id, p, hora) => AR.verificacao.some(v => v.pol === p && v.est.includes(id) && (!hora || v.desde <= hora));
+/* A leitura está fora do índice conferido nesta hora? Sem hora, vale agora. */
+const emVerif = (id, p, hora) => AR.verificacao.some(v => v.fora !== false && v.pol === p && v.est.includes(id) && (!hora || v.desde <= hora));
+/* A leitura continua no índice, mas está em dúvida. */
+const emDuvida = (id, p) => AR.verificacao.find(v => v.fora === false && v.pol === p && v.est.includes(id)) || null;
 function recebeAr(j) {
   if (!j || !Array.isArray(j.estacoes) || !j.historico || !Array.isArray(j.verificacao)) throw new Error("ar.json fora do formato");
   AR = j; HIST = j.historico; AGORA = quandoISO().slice(0, 13) + ":00";
@@ -175,7 +177,7 @@ function montaDetalhe() {
     el("p", { class: "meta" }, `${e.bairro}, região ${e.regiao || "fora do mapa"}. Estação ${e.tipo}.` + (e.nova ? "" : ` Leitura antiga, ${das(e.hora)} de ${ddmm(e.hora)}.`)),
     el("ul", { class: "barras" }, ORDEM.map(p => { const v = e.pol[p]; return el("li", { class: v == null ? "falta" : ver.includes(p) ? "verif" : p === e.qConf ? "maior" : "" },
       el("span", { class: "rot" }, POL[p].nome), el("span", { class: "tr", style: `--ref:${100 / n}%` }, el("i", { style: `width:${v == null ? 0 : posicao(v, n)}%` })),
-      el("span", { class: "val" }, v == null ? "" : String(v)), el("span", { class: "expl" }, v == null ? "sem leitura" : ver.includes(p) ? el("span", { class: "tarja" }, "em verificação") : POL[p].desc)); })),
+      el("span", { class: "val" }, v == null ? "" : String(v)), el("span", { class: "expl" }, v == null ? "sem leitura" : ver.includes(p) ? el("span", { class: "tarja" }, "em verificação") : emDuvida(e.id, p) ? el("span", { class: "tarja" }, emDuvida(e.id, p).rotulo) : POL[p].desc)); })),
     el("p", { class: "nota" }, "A linha tracejada marca 40, o fim da faixa Boa. O maior valor define o índice" + (ver.length ? `, sem contar ${junta(ver.map(p => POL[p].nome))} no conferido. ` : ". "), ver.length > 0 && el("a", { href: "#confianca" }, "Veja por quê"), ver.length > 0 && "."));
 }
 
@@ -656,7 +658,7 @@ function linhas(alvo, a, b, dia, ref, un) {
 /* Cada análise sai da página sozinha quando a leitura sai da lista de verificação. Os gráficos precisam da largura, por isso só com a caixa aberta. */
 function montaAnalise() {
   const V = VALID || {}, S = V.semanas, tem = (p, id) => AR.verificacao.some(v => v.pol === p && v.est.includes(id)), cx = $("#caixa-verif");
-  const so2 = !!S && EST.some(e => e.tipo === "compacta" && tem("so2", e.id)), mp25 = !!S && tem("mp25", "movel");
+  const so2 = !!S && EST.some(e => e.tipo === "compacta" && tem("so2", e.id)), mp25 = !!S && EST.some(e => tem("mp25", e.id));
   cx.hidden = !so2 && !mp25; $("#verif-so2").hidden = !so2; $("#verif-mp25").hidden = !mp25; if (cx.hidden || !cx.open) return;
   if (so2) linhas("#g-so2", { v: S.so2_comp, nome: "Média das compactas" }, { v: S.so2_movel, nome: "Unidade Móvel", rot: 30 }, "2026-03-17", { v: 80, t: "Ruim acima de 80" }, "");
   if (mp25) linhas("#g-mp25", { v: S.mp25_movel, nome: "Unidade Móvel" }, { v: S.mp25_comp, nome: "Média das compactas", rot: 40 }, "2026-02-10", null, "µg/m³");
@@ -664,17 +666,17 @@ function montaAnalise() {
   const temSat = comp.length > 2;
   $("#verif-sat").replaceChildren(...[
     el("div", {}, temSat && el("h3", {}, "Satélite e estações, lado a lado"),
-      temSat && el("p", {}, `Nas compactas, o satélite dá ${nf(media(comp.map(e => e.sat)), 1)} µg/m³ de MP2,5 em média e as estações mediram ${nf(media(comp.map(e => e.med)), 1)} no último ano. Os anos comparados não são os mesmos, mas a diferença também pede verificação.`),
-      el("p", {}, "A Unidade Móvel é a estação de referência da rede. Só colocando as compactas ao lado dela dá para saber qual leitura está certa.")),
+      temSat && el("p", {}, `Nas compactas, o satélite dá ${nf(media(comp.map(e => e.sat)), 1)} µg/m³ de MP2,5 em média e as estações mediram ${nf(media(comp.map(e => e.med)), 1)} no último ano. Os anos comparados não são os mesmos, mas a diferença reforça que as compactas podem estar lendo baixo.`),
+      el("p", {}, "A Unidade Móvel é a estação de referência da rede. O jeito mais seguro de tirar a dúvida é deixar as compactas ao lado dela, ou da estação da Fepam, por algumas semanas.")),
     temSat && el("div", { class: "rolagem" }, el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "MP2,5 em µg/m³"), el("th", { class: "n" }, `Satélite, ${SAT && SAT.pm25 ? SAT.pm25.rotulo : "longo prazo"}`), el("th", { class: "n" }, "Estação, último ano"))),
       el("tbody", {}, P.map(e => el("tr", {}, el("td", {}, estDe(e.id).nome), el("td", { class: "n" }, nf(e.sat, 1)), el("td", { class: "n" }, nf(e.med, 1)))))))].filter(Boolean));
 }
 function montaConfianca() {
   const V = VALID || {}, T = V.regioes, itens = AR.verificacao, nomes = l => l.length === EST.filter(e => e.tipo === "compacta").length && l.every(id => estDe(id) && estDe(id).tipo === "compacta") ? `As ${ext(l.length)} estações compactas` : junta(l.map(id => (estDe(id) || { nome: id }).nome));
-  $("#conf-apoio").textContent = itens.length ? "Algumas leituras não combinam com o resto da rede. Elas ficam fora do índice conferido até serem verificadas com a SMAMUS." : "Nenhuma leitura está em verificação agora.";
+  $("#conf-apoio").textContent = itens.length ? "Algumas leituras não combinam com o resto da rede e precisam ser verificadas com a SMAMUS. Umas ficam fora do índice conferido até lá, outras continuam nele com aviso." : "Nenhuma leitura está em verificação agora.";
   $("#verif-tab").hidden = !itens.length;
-  if (itens.length) $("#verif-tab").replaceChildren(el("table", { class: "fontes" }, el("thead", {}, el("tr", {}, ["Leitura", "Onde", "Quando", "Por quê"].map(t => el("th", {}, t)))),
-    el("tbody", {}, itens.map(v => el("tr", {}, el("td", {}, el("strong", {}, POL[v.pol].nome)), el("td", {}, nomes(v.est)), el("td", {}, "Desde " + ddmma(v.desde)), el("td", {}, v.motivo))))));
+  if (itens.length) $("#verif-tab").replaceChildren(el("table", { class: "fontes" }, el("thead", {}, el("tr", {}, ["Leitura", "Onde", "Desde", "No índice conferido", "Por quê"].map(t => el("th", {}, t)))),
+    el("tbody", {}, itens.map(v => el("tr", {}, el("td", {}, el("strong", {}, POL[v.pol].nome)), el("td", {}, nomes(v.est)), el("td", {}, ddmma(v.desde)), el("td", {}, v.fora === false ? `Continua, ${v.rotulo}` : "Fica fora"), el("td", {}, v.motivo))))));
   montaAnalise();
   $("#estim-1").textContent = T ? `Testamos escondendo uma estação por vez, hora a hora, de ${ddmma(T.de)} a ${ddmma(T.ate)}. A média das outras errou ${nf(T.erro, T.erro % 1 ? 1 : 0)} pontos do índice, em média, e acertou a faixa em ${nf(T.mesma)}% das horas.` : "";
   $("#estim-2").textContent = T ? `O ponto fraco são os episódios de um lugar só. Quando a estação escondida saiu da faixa Boa, a média das outras percebeu em ${nf(T.pega)}% das horas.` : "";
