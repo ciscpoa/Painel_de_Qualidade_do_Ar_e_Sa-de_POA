@@ -1133,7 +1133,8 @@ let larg = $("main").clientWidth;
 new ResizeObserver(() => { const w = $("main").clientWidth; if (!AR || Math.abs(w - larg) < 2) { larg = AR ? larg : w; return; } larg = w; [montaSatelite, montaAno, montaConfianca].forEach(f => seguro("largura", f)); if (previsao && !emTabela && $("#caixa-graf").open) montaGrafico(); }).observe($("main"));
 if (CONGELADO) iniciaCopia();
 else {
-  recarrega();
+  /* Quem chega por um endereço com #confianca, por exemplo, vai direto para aquela parte, que só tem lugar certo depois dos dados. */
+  recarrega().then(() => { const t = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (t && scrollY < 5) { abreDobra(t.closest(".dobra"), true); t.scrollIntoView({ behavior: "instant" }); } });
   /* A página aberta se atualiza sozinha a cada 10 minutos, e também quando volta a ficar visível. */
   setInterval(() => { if (!document.hidden) recarrega(); }, 6e5);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - carregadoEm > 6e5) recarrega(); });
