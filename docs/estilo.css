@@ -272,8 +272,8 @@ footer p { margin: 0 0 8px; } footer a { color: #00666d; }
 
 @media (min-width: 621px) { .fontes td:first-child, .fontes th:first-child { white-space: nowrap; } }
 @media (min-width: 1040px) {
-  .agora { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .mapa { grid-column: 2; grid-row: 1 / 3; align-self: start; }
+  .agora { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); }
+  .mapa { grid-column: 2; align-self: start; }
 }
 @media (max-width: 620px) {
   .largura { width: min(100% - 28px, 1360px); }
@@ -293,7 +293,7 @@ footer p { margin: 0 0 8px; } footer a { color: #00666d; }
   .fontes td:first-child { font-weight: 700; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-@media print { .atalhos, .btn, .btn-tabela, .estado button { display: none !important; } body { background: #fff; } }
+@media print { .atalhos, .btn, .btn-tabela, .estado button, .mais { display: none !important; } body { background: #fff; } }
 
 /* ---------- Conferido e publicado, regiões, ano e satélite ---------- */
 .cabecalho .acoes { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -385,6 +385,35 @@ footer p { margin: 0 0 8px; } footer a { color: #00666d; }
 .sat .rampa { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--tinta2); margin-top: 12px; } .sat .rampa i { flex: 0 1 180px; height: 12px; border-radius: 6px; }
 .sat h3 { margin: 0 0 4px; font-size: 19px; } .sat .dists i { background: var(--marca); } .sat .cont { fill: none; stroke: var(--superficie); stroke-width: 1.3; } .sat path { fill: none; }
 
+/* O que fazer e melhor horário */
+.hoje, .horas { padding: clamp(16px, 1.7vw, 24px); } .hoje h3, .horas h3 { margin: 0; font-size: 21px; line-height: 1.3; }
+.escolhas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 10px; margin-top: 12px; }
+.escolhas label { display: block; font-size: 13px; font-weight: 650; color: var(--tinta2); min-width: 0; }
+.escolhas select { display: block; width: 100%; margin-top: 3px; min-height: 44px; border: 1px solid var(--eixo); border-radius: 10px; background: var(--plano); color: var(--tinta); font: 650 14.5px/1.2 var(--corpo); padding: 0 10px; cursor: pointer; text-overflow: ellipsis; }
+.bloco { margin-top: 16px; } .bloco + .bloco { padding-top: 14px; border-top: 1px solid var(--grade); margin-top: 14px; }
+.bl-topo { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; font-size: 14.5px; line-height: 1.4; color: var(--tinta2); } .bl-topo .chip { font-size: 15.5px; padding: 4px 11px; } .bl-topo > span + span { flex: 1 1 210px; }
+.bloco ul { margin: 9px 0 0; padding-left: 19px; } .bloco li + li { margin-top: 5px; } .bloco li { line-height: 1.42; }
+.hoje { display: flex; flex-direction: column; } .hoje-pe { margin-top: auto; padding-top: 18px; } .hoje-pe p { margin: 0; padding-top: 14px; border-top: 1px solid var(--grade); font-size: 14.5px; color: var(--tinta2); } .hoje-pe strong { color: var(--tinta); }
+.botoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; } .botoes .btn-tabela { min-height: 44px; }
+.calor-antes { margin: 0 0 22px; } .calor-antes ul { margin: 10px 0 0; padding-left: 19px; } .calor-antes li + li { margin-top: 5px; }
+.horas-resp { margin: 4px 0 0; font-size: clamp(17px, .4vw + 15px, 20px); line-height: 1.4; }
+.hrs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 18px; margin-top: 14px; align-items: center; }
+.hrs .dia { line-height: 1.2; } .hrs .dia b { display: block; font: 680 17px/1.2 var(--titulo); color: var(--titulos); } .hrs .dia span { font-size: 13.5px; color: var(--tinta2); }
+.trilha-h, .eixo-h { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 0 2px; }
+.trilha-h { cursor: crosshair; border-radius: 6px; } .trilha-h > span { container-type: inline-size; height: 52px; background: var(--fundo); color: var(--texto); box-shadow: inset 0 -5px 0 var(--forte); display: flex; align-items: center; overflow: hidden; }
+.trilha-h > span:first-child { border-radius: 6px 0 0 6px; } .trilha-h > span:last-child { border-radius: 0 6px 6px 0; }
+.trilha-h .tx { padding: 0 3px 5px 9px; line-height: 1.2; white-space: nowrap; } .trilha-h .tx b { display: block; font-size: 14.5px; } .trilha-h .tx small { font-size: 13px; }
+@container (max-width: 66px) { .trilha-h .tx b { display: none; } .trilha-h .tx.bom b { display: block; } .trilha-h .tx { padding: 0 0 5px 3px; } } @container (max-width: 36px) { .trilha-h .tx:not(.bom) { display: none; } } @container (max-width: 33px) { .trilha-h .tx { display: none; } }
+.trilha-h > .foi { background: none; box-shadow: inset 0 0 0 1px var(--grade); color: var(--muda); } .trilha-h > .foi .tx { padding-bottom: 3px; } .trilha-h > .sem { background: var(--lavagem); box-shadow: none; }
+.eixo-h { font-size: 13px; color: var(--tinta2); font-variant-numeric: tabular-nums; margin-top: -4px; } .eixo-h span { white-space: nowrap; }
+.horas > .ajuda { margin-top: 10px; }
+.mais { background: none; border: 0; border-radius: 0; padding: 0; } .mais > summary { min-height: 40px; display: inline-flex; gap: 10px; font: 650 14.5px/1.3 var(--corpo); color: var(--marca); } .mais > .rolagem { margin-top: 4px; }
+@media (min-width: 1040px) { .agora { grid-template-rows: auto 1fr auto; } .hoje { grid-column: 2; grid-row: 1 / 3; } .manchete, .horas { grid-column: 1; } .horas { align-self: end; } .estacoes, .mapa { grid-row: 3; } }
+@media (max-width: 620px) {
+  .escolhas { grid-template-columns: minmax(0, 1fr); gap: 8px; } .hrs { grid-template-columns: minmax(0, 1fr); gap: 5px; } .hrs .dia { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; } .hrs .vazia { display: none; } .eixo-h { margin-top: 0; }
+  .trilha-h > span { height: 46px; } .trilha-h, .eixo-h { gap: 0 1px; } .hoje .seg, .horas .seg { width: auto; }
+}
+
 details.painel { padding: 4px 22px; box-shadow: none; } .abre .grafico { margin: 6px 0 14px; padding: 0; border: 0; box-shadow: none; background: none; }
 @media (max-width: 620px) {
   .cabecalho .acoes { margin-left: 68px; } .cabecalho .btn { margin-left: 0; }
@@ -395,5 +424,5 @@ details.painel { padding: 4px 22px; box-shadow: none; } .abre .grafico { margin:
 @media print {
   .cabecalho { -webkit-print-color-adjust: exact; print-color-adjust: exact; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .seg, .atalhos, .btn, .btn-tabela, .estado button, .graf-ctrl { display: none !important; } .cal, .verif-c, .dias, .juntos, .cab-secao, .regua, .dists li { break-inside: avoid; } .cab-secao { break-after: avoid; }
-  .largura { width: 100%; } main { padding-block: 14px; } section + section, .abre + section { margin-top: 30px; } .agora { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } .mapa { grid-column: 2; grid-row: 1 / 3; } .mapa-caixa { max-width: 320px; } .barras li { grid-template-columns: 46px minmax(0, 1fr) 26px minmax(0, 150px); }
+  .largura { width: 100%; } main { padding-block: 14px; } section + section, .abre + section { margin-top: 30px; } .agora { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; } .hoje { grid-column: 2; grid-row: 1 / 3; } .manchete, .horas { grid-column: 1; } .estacoes, .mapa { grid-row: 3; } .mapa { grid-column: 2; } .mapa-caixa { max-width: 320px; } .barras li { grid-template-columns: 46px minmax(0, 1fr) 26px minmax(0, 150px); }
 }

@@ -5,8 +5,8 @@ const CONGELADO = JSON.parse(document.getElementById("congelado").textContent);
 
 /* ---------- Regras do índice (MMA, orientação técnica de jan/2025) ---------- */
 const CAT = [
-  { n: 1, nome: "Boa", de: 0, ate: 40 }, { n: 2, nome: "Moderada", de: 41, ate: 80 }, { n: 3, nome: "Ruim", de: 81, ate: 120 },
-  { n: 4, nome: "Muito ruim", de: 121, ate: 200 }, { n: 5, nome: "Péssima", de: 201, ate: 400 }];
+  { n: 1, nome: "Boa", ar: "Ar bom", de: 0, ate: 40 }, { n: 2, nome: "Moderada", ar: "Ar moderado", de: 41, ate: 80 }, { n: 3, nome: "Ruim", ar: "Ar ruim", de: 81, ate: 120 },
+  { n: 4, nome: "Muito ruim", ar: "Ar muito ruim", de: 121, ate: 200 }, { n: 5, nome: "Péssima", ar: "Ar péssimo", de: 201, ate: 400 }];
 const LIM = { mp25: [15, 50, 75, 125, 300], mp10: [45, 100, 150, 250, 600], o3: [100, 130, 160, 200, 800],
   no2: [200, 240, 320, 1130, 3750], so2: [40, 50, 125, 800, 2620], co: [9, 11, 13, 15, 50] };
 const POL = {
@@ -118,7 +118,7 @@ const todas6 = () => vivas().length === EST.length ? `das ${ext(EST.length)} est
 /* ---------- 1. Agora ---------- */
 const diasQuentes = () => calor.dias.filter(q => q.nivel >= 4 && q.data >= hojeISO());
 function montaManchete() {
-  const l = porConf(), n = l.length, q = diasQuentes(), tudo = n === EST.length;
+  const l = porConf(), n = l.length, q = diasQuentes(), tudo = n === EST.length, qh = calorHoje(), forte = !!qh && qh.nivel >= 3;
   const partes = [], titulo = $("#manchete");
   if (!n) {
     titulo.textContent = "Sem leitura recente das estações";
@@ -129,14 +129,16 @@ function montaManchete() {
       : n === 1 ? (boas ? "Ar bom na única estação com leitura" : "A única estação com leitura está na faixa Moderada")
       : boas === n ? `Ar bom nas ${ext(n)} estações${tudo ? "" : " com leitura"}`
       : boas ? `Ar bom em ${ext(boas)} ${todas6()}` : `Nenhuma ${todas6()} está na faixa Boa`;
+    /* A partir do nível 3 o calor entra no título, porque aí ele pesa tanto quanto o ar. */
+    if (forte) titulo.textContent += `, com calor nível ${qh.nivel} hoje`;
     partes.push("O maior índice conferido é ", el("strong", {}, String(top.conf)), `, ${em(top)}, na faixa ${pior.nome}, por ${POL[top.qConf].nome}.`);
     const dif = l.filter(e => difere(e) && categoria(e.pub).n !== categoria(e.conf).n).sort((a, b) => b.pub - a.pub), ps = [...new Set(dif.map(e => POL[e.qPub].nome))];
     if (dif.length) partes.push(dif.length === 1 ? ` A SMAMUS publica ${dif[0].pub} ${em(dif[0])}, faixa ${categoria(dif[0].pub).nome}, por um ${ps[0]} que está em verificação. `
       : ` A SMAMUS publica ${junta(dif.map(e => `${e.pub} (${categoria(e.pub).nome}) ${em(e)}`))}. A diferença vem ${junta(ps.map(p => "do " + p))}, que ${ps.length === 1 ? "está" : "estão"} em verificação. `, el("a", { href: "#confianca" }, "Veja por quê"), ".");
   }
-  const am = previsao && previsao.dias[1].pior, faixaAm = am && categoria(am.iqar), arPior = (n && categoria(l[0].conf).n > 1) || (am && faixaAm.n > 1);
+  const am = previsao && previsao.dias[1].pior, faixaAm = am && categoria(am.iqar), qual = d => d === hojeISO() ? "hoje" : d === somaDias(hojeISO(), 1) ? "amanhã" : `em ${ddmm(d)}`;
   if (am && faixaAm.n > 1) partes.push(" Para amanhã, a previsão é de faixa ", el("strong", {}, faixaAm.nome), `, com índice até ${am.iqar} ${em(am.est)}.`);
-  if (q.length) partes.push(arPior ? " O " : " O alerta dos próximos dias é o ", el("strong", {}, "calor"), `${arPior ? " também preocupa, com" : ","} nível ${junta([...new Set(q.map(d => String(d.nivel)))])} em ${junta(q.map(d => ddmm(d.data)))}.`);
+  if (q.length) partes.push(" O ", el("strong", {}, "calor"), ` fica no nível ${junta([...new Set(q.map(d => String(d.nivel)))])} ${junta(q.map(d => qual(d.data)))}.`);
   $("#manchete-apoio").replaceChildren(...partes);
   const atras = EST.filter(e => e.viva && e.hora !== ULTIMA), fora = EST.filter(e => !e.viva);
   $("#manchete-fonte").textContent = ULTIMA ? `Leitura ${das(ULTIMA)} de ${minus(semana(ULTIMA))}, ${ddmma(ULTIMA)}. Rede da SMAMUS, pela API da Helper.` + (atras.length ? ` ${junta(atras.map(e => `${e.nome} é ${das(e.hora)}`))}.` : "") + (n && fora.length ? ` Sem leitura recente ${junta(fora.map(em))}.` : "") : "";
@@ -237,6 +239,185 @@ function montaTabRegioes() {
       temCalor && el("td", {}, q ? el("span", { class: "chip f" + q.c }, `${nf(q.u, 1)} °C`) : "", q ? " " + descCalor(q) : "sem dado"), el("td", {}, e ? "na própria região" : `${nf(distDe(r.n), 1)} km, em média`)); }))));
 }
 
+/* ---------- 1b. O que fazer e melhor horário ---------- */
+/* s: sensação térmica (UTCI) que pede cuidado e que pede para evitar. ar: a partir de que faixa do ar vale cada coisa.
+   calor: qual conselho do Protocolo de Calor vem primeiro para esse público. O texto do ar vem da NT 103/2026. */
+const PERFIL = {
+  todas: { nome: "Todas as pessoas", s: [32, 38], ar: [3, 4] },
+  idade: { nome: "Criança, pessoa idosa ou gestante", s: [28, 34], ar: [2, 3], calor: /crianças|idosos|frescos/i },
+  doenca: { nome: "Quem tem doença respiratória ou do coração", s: [28, 34], ar: [2, 3], calor: /crônicas|frescos/i },
+  trabalho: { nome: "Quem trabalha na rua", s: [28, 34], ar: [2, 4], calor: /trabalho/i, faz: {
+    1: ["Siga a rotina de trabalho, com água e pausas."],
+    2: ["Ajuste tarefas, horários e pausas para ficar menos tempo em lugar poluído.", "Se tiver tosse, irritação ou cansaço, diminua o esforço."],
+    3: ["Reduza o tempo de exposição e faça as pausas em local protegido.", "A máscara não substitui a redução da exposição."],
+    4: ["Reorganize as tarefas e faça as pausas em local protegido.", "Se a tarefa na rua for indispensável, considere máscara PFF2 ou N95."],
+    5: ["Adie ou interrompa as tarefas na rua.", "Se for indispensável, fique o mínimo possível e use máscara PFF2 ou N95."] } },
+  exercicio: { nome: "Quem faz exercício", s: [28, 34], ar: [2, 3], calor: /esforço|evite o sol|suspenda/i, faz: {
+    1: ["Pode manter o exercício ao ar livre."],
+    2: ["Escolha horários e lugares com menos poluição.", "Se tiver tosse, irritação ou cansaço, diminua o esforço."],
+    3: ["Reduza o tempo e a intensidade e faça pausas.", "Evite esforço intenso, mesmo de máscara."],
+    4: ["Evite exercício intenso ou longo ao ar livre e prefira ambientes internos."],
+    5: ["Não faça exercício ao ar livre."] } },
+  escola: { nome: "Escola ou grupo de crianças", s: [28, 34], ar: [2, 3], calor: /atividades|esforço|evite o sol|crianças/i, faz: {
+    1: ["Mantenha o recreio e a educação física ao ar livre."],
+    2: ["Faça atividades ao ar livre mais curtas e leves, com pausas em local protegido."],
+    3: ["Ajuste as atividades ao ar livre e avalie adiar as de esforço intenso, como competições."],
+    4: ["Passe as atividades para ambientes internos ou adie."],
+    5: ["Suspenda as atividades ao ar livre que não forem essenciais.", "Avalie com a gestão a suspensão das aulas presenciais."] } } };
+let perfil = "todas", lugar = null, diaCartao = null;
+/* A escolha fica só no aparelho de quem usa. Não vai para o endereço da página nem para nenhum servidor. */
+const GUARDA = "cisc-ar-escolha";
+try { const g = JSON.parse(localStorage.getItem(GUARDA)); if (g && PERFIL[g.perfil]) { perfil = g.perfil; lugar = Number.isInteger(g.lugar) ? g.lugar : null; } } catch (e) { /* navegador sem memória local */ }
+const lembra = () => { try { localStorage.setItem(GUARDA, JSON.stringify({ perfil, lugar })); } catch (e) { /* segue sem guardar */ } };
+/* "09h às 15h" vira "9h às 15h" */
+const janelaDe = q => (q.janela || "").replace(/\b0(?=\dh)/g, "");
+const calorDoDia = d => calor.dias.find(q => q.data === d) || null, calorHoje = () => calorDoDia(hojeISO());
+
+/* Índice conferido em uma hora. Vale o medido e, daqui para a frente, o previsto para a estação. */
+function arNaEstacao(e, t) {
+  if (BASE.some(p => medido(e.id, p, t) != null)) return maior(ORDEM.map(p => medido(e.id, p, t)));
+  const i = previsao && previsao.ajustou && t >= AGORA ? previsao.iM.get(t) : null; if (i == null) return null;
+  const v = PREV.map(p => subindice(p, previsao.ajus[e.id][p][i])); return v[0] == null || (v[1] == null && v[2] == null) ? null : maior(v);
+}
+const estacaoEm = n => n == null ? null : EST.find(e => e.n === n) || null;
+/* Sem estação na região vale a média das outras, como no mapa. Na cidade toda vale a pior. */
+function arNoLugar(n, t) {
+  const e = estacaoEm(n), v = e ? arNaEstacao(e, t) : null; if (v != null) return v;
+  const l = validos(EST.map(x => arNaEstacao(x, t))); return !l.length ? null : n == null ? Math.max(...l) : l.length >= 3 ? Math.round(media(l)) : null;
+}
+function arDoDia(n, dia) {
+  const e = estacaoEm(n);
+  if (dia === 0) {
+    const v = n == null ? porConf()[0] : e && e.viva ? e : null, i = v ? v.conf : n == null ? null : estimado(); if (i == null) return null;
+    const resto = maior(Array.from({ length: 23 - +AGORA.slice(11, 13) }, (_, k) => arNoLugar(n, somaHoras(AGORA, k + 1)))), sobe = resto != null && categoria(resto).n > categoria(i).n ? resto : null;
+    return { i, f: categoria(sobe ?? i).n, txt: (n == null ? `Agora, ${em(v)}, o maior da cidade.` : v ? `Agora, medido ${em(v)}.` : "Agora, estimado pela média das estações.") + (sobe ? ` Pode chegar a ${sobe}, faixa ${categoria(sobe).nome}, até a noite.` : "") };
+  }
+  const D = previsao && previsao.dias[1], l = D ? D.todas : [], x = n == null ? D && D.pior : e && l.find(q => q.est.id === e.id), i = x ? x.iqar : n != null && l.length >= 3 ? Math.round(media(l.map(q => q.iqar))) : null;
+  return i == null ? null : { i, f: categoria(i).n, txt: x ? `O maior do dia, previsto ${em(x.est)}.` : "O maior do dia, estimado pela média das estações." };
+}
+/* O calor vem primeiro a partir do nível 3, porque aí ele pesa mais que o ar. */
+function blocosDoDia(dia) {
+  const P = PERFIL[perfil], d = somaDias(hojeISO(), dia), q = calorDoDia(d), a = arDoDia(lugar, dia), forte = !!q && q.nivel >= 3, l = [];
+  if (q) {
+    const fim = q.janela && +(/(\d+)h$/.exec(q.janela) || [])[1], passou = dia === 0 && fim && +AGORA.slice(11, 13) >= fim, agora = dia === 0 && lugar != null && calorAgora() && calorReg.r[lugar];
+    const dicas = [...(q.publico || [])]; if (P.calor) dicas.sort((x, y) => P.calor.test(y) - P.calor.test(x));
+    l.push({ de: "calor", n: q.nivel, chip: `Calor nível ${q.nivel}`, txt: [typeof q.sensacao.max === "number" && `Sensação de até ${nf(q.sensacao.max)} °C`, forte && q.janela && (passou ? `o pior, das ${janelaDe(q)}, já passou` : `pior das ${janelaDe(q)}`)].filter(Boolean).join(", ") + "." + (agora ? ` Agora, ${nf(agora.u)} °C na região.` : ""), dicas: forte ? dicas : dicas.slice(0, 1) });
+  }
+  if (a) l.push({ de: "ar", n: a.f, chip: `${categoria(a.i).ar}, ${a.i}`, cor: categoria(a.i).n, txt: a.txt,
+    dicas: a.f === 1 && forte ? ["O ar não pede cuidado extra."] : (P.faz || CUID)[a.f] instanceof Array ? P.faz[a.f] : CUID[a.f][perfil === "todas" ? "geral" : "sens"].slice(0, forte ? 2 : 3) });
+  return forte ? l : l.reverse();
+}
+const diaDoCartao = () => diaCartao ?? (+AGORA.slice(11, 13) >= 20 ? 1 : 0);
+function montaHoje() {
+  const dia = diaDoCartao(), l = blocosDoDia(dia);
+  $$("#seg-hoje button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.dia === dia))); $("#sel-lugar").value = lugar ?? ""; $("#sel-perfil").value = perfil;
+  $("#hoje-blocos").replaceChildren(...l.map(b => el("div", { class: "bloco" }, el("p", { class: "bl-topo" }, el("span", { class: "chip f" + (b.cor || b.n) }, b.chip), el("span", {}, b.txt)), el("ul", {}, b.dicas.map(t => el("li", {}, t))))),
+    ...(l.some(b => b.de === "ar") ? [] : [el("p", { class: "ajuda" }, dia ? "Sem previsão do ar para amanhã." : "Sem leitura recente do ar.")]), ...(l.some(b => b.de === "calor") ? [] : [el("p", { class: "ajuda" }, "Sem previsão de calor para este dia.")]));
+}
+
+const H0 = 6, H1 = 21, SITUA = ["Bom", "Cuidado", "Evite"], COR_HORA = [1, 2, 4];
+const FATOR = { temporal: ["temporal", "do temporal"], chuva: ["chuva", "da chuva"], toró: ["chuva forte", "da chuva forte"], vento: ["vento", "do vento"], ventania: ["vento forte", "do vento forte"], calor: ["calor", "do calor"], frio: ["frio", "do frio"], sol: ["sol forte", "do sol forte"], ar: ["ar", "do ar"] };
+/* Junta calor, sol, chuva, vento e ar de uma hora. O pior deles decide. Os limites estão em "Sobre os dados". */
+function avaliaHora(t) {
+  const h = calor.horas, i = h ? horasEntre(h.t0, t) : -1; if (i < 0 || h.s[i] == null) return null;
+  const P = PERFIL[perfil], q = [], poe = (f, v, a, b, forte = f) => { const n = v == null ? 0 : v >= b ? 2 : v >= a ? 1 : 0; if (n) q.push({ f: n === 2 ? forte : f, n }); }, s = h.s[i], ch = h.ch[i], rj = h.rj[i], uv = h.uv[i], ar = arNoLugar(lugar, t);
+  if (ch >= .5 && rj >= 40) q.push({ f: "temporal", n: 2 }); else { poe("chuva", ch, .5, 10, "toró"); poe("vento", rj, 40, 60, "ventania"); }
+  poe("calor", s, ...P.s); if (s < 0) q.push({ f: "frio", n: 1 }); poe("sol", uv, 6, 8); poe("ar", ar == null ? null : categoria(ar).n, ...P.ar);
+  const n = Math.max(0, ...q.map(x => x.n)); return { n, soma: q.reduce((a, x) => a + x.n, 0), por: q.filter(x => x.n === n).map(x => x.f), s, ch, rj, uv, ar };
+}
+function horasDoDia(d) { return Array.from({ length: H1 - H0 + 1 }, (_, k) => { const t = somaHoras(d + "T00:00", H0 + k); return { h: H0 + k, t, foi: t < AGORA, r: t < AGORA ? null : avaliaHora(t) }; }); }
+/* "antes das 7h", "das 8h às 11h" ou "a partir das 20h" */
+const trecho = (a, b, prim) => a === prim && b === H1 ? (prim === H0 ? "em qualquer horário" : "em qualquer horário até a noite") : a === prim ? (prim === H0 ? `antes das ${b + 1}h` : `até as ${b + 1}h`) : b === H1 ? `a partir das ${a}h` : `das ${a}h às ${b + 1}h`;
+/* Escolhe as horas com menos problema. Se nenhuma está livre, diz o que ainda pede cuidado. */
+function melhorDoDia(l) {
+  const v = l.filter(x => x.r); if (!v.length) return null;
+  const peso = x => x.r.n * 100 + x.r.soma, min = Math.min(...v.map(peso)), bons = v.filter(x => peso(x) === min), n = bons[0].r.n, js = [];
+  bons.forEach(x => { const u = js[js.length - 1]; if (u && u[1] === x.h - 1) u[1] = x.h; else js.push([x.h, x.h]); });
+  const maiores = [...js].sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])).slice(0, 2).sort((a, b) => a[0] - b[0]);
+  return { n, txt: maiores.map(j => trecho(...j, v[0].h)).join(" ou "), por: junta([...new Set(bons.flatMap(x => x.r.por))].map(f => FATOR[f][1])) };
+}
+const diasDasHoras = () => { const a = +AGORA.slice(11, 13) > H1 ? 1 : 0; return [a, a + 1]; }, nomeDoDia = n => n === 0 ? "Hoje" : n === 1 ? "Amanhã" : semana(somaDias(hojeISO(), n));
+function respostaHoras(dias = diasDasHoras()) {
+  return dias.map(n => { const m = melhorDoDia(horasDoDia(somaDias(hojeISO(), n))); return m && { n, nome: nomeDoDia(n), forte: m.n === 2 ? "nenhum horário é bom" : m.txt, fim: m.n ? `, ${m.n === 1 ? "com cuidado " : ""}por causa ${m.por}` : "", curto: m.n === 1 ? ", com cuidado" : "" }; }).filter(Boolean);
+}
+function montaHoras() {
+  const cx = $("#horas"), dias = diasDasHoras().map(n => ({ n, d: somaDias(hojeISO(), n) })).map(x => ({ ...x, l: horasDoDia(x.d) })), tem = dias.filter(x => x.l.some(h => h.r)); cx.hidden = !tem.length; if (!tem.length) return;
+  $("#horas-resp").replaceChildren(...respostaHoras().flatMap(x => [`${x.nome}, `, el("strong", {}, x.forte), `${x.fim}. `]));
+  const curto = x => x.r ? `${SITUA[x.r.n]}${x.r.por.length ? ", " + junta(x.r.por.map(f => FATOR[f][0])) : ""}` : x.foi ? "Já passou" : "Sem dado";
+  const linhasDica = x => [el("div", {}, el("strong", {}, curto(x))), ...(x.r ? [`Sensação de ${nf(x.r.s)} °C`, x.r.uv != null && `Índice UV ${nf(x.r.uv)}`, x.r.ch != null && (x.r.ch >= .1 ? `Chuva de ${nf(x.r.ch, 1)} mm` : "Sem chuva"), x.r.rj != null && `Rajadas de ${nf(x.r.rj)} km/h`, x.r.ar == null ? "Ar sem previsão" : `${categoria(x.r.ar).ar}, ${x.r.ar}`].filter(Boolean).map(t => el("div", {}, t)) : [])];
+  $("#hrs").replaceChildren(...tem.flatMap(({ n, d, l }) => {
+    const segs = []; l.forEach(x => { const k = x.r ? x.r.n + (x.r.por[0] || "") : x.foi ? "foi" : "sem", u = segs[segs.length - 1]; if (u && u.k === k) u.q++; else segs.push({ k, q: 1, x }); });
+    const tr = el("div", { class: "trilha-h", tabindex: 0, role: "img", "aria-label": `${nomeDoDia(n)}, hora a hora, das ${H0}h às ${H1 + 1}h. Use as setas para percorrer ou abra a tabela.` }, segs.map(({ q, x }) => el("span", { class: x.r ? "f" + COR_HORA[x.r.n] : x.foi ? "foi" : "sem", style: `grid-column:span ${q}` }, x.r ? el("span", { class: x.r.n ? "tx" : "tx bom" }, el("b", {}, SITUA[x.r.n]), x.r.por[0] && el("small", {}, FATOR[x.r.por[0]][0])) : el("span", { class: "tx" }, el("small", {}, x.foi ? "já passou" : "sem dado")))));
+    let at = l.findIndex(x => x.r);
+    const vai = (i, px, py) => { at = i = Math.max(0, Math.min(l.length - 1, i)); const r = tr.getBoundingClientRect(); mostraDica(px ?? r.left + (i + .5) / l.length * r.width, py ?? r.top + 30, el("div", { class: "t" }, `${nomeDoDia(n)}, ${l[i].h}h`), ...linhasDica(l[i])); }, move = ev => { const r = tr.getBoundingClientRect(); vai(Math.floor((ev.clientX - r.left) / r.width * l.length), ev.clientX, ev.clientY); };
+    tr.addEventListener("pointermove", move); tr.addEventListener("pointerdown", move); tr.addEventListener("pointerleave", escondeDica); tr.addEventListener("blur", escondeDica);
+    tr.addEventListener("keydown", ev => { const q = { ArrowRight: 1, ArrowLeft: -1 }[ev.key]; if (q) { ev.preventDefault(); vai(at + q); } });
+    return [el("div", { class: "dia" }, el("b", {}, nomeDoDia(n)), el("span", {}, n < 2 ? `${minus(semana(d))}, ${ddmm(d)}` : ddmm(d))), tr];
+  }), el("span", { class: "vazia" }), el("div", { class: "eixo-h", "aria-hidden": "true" }, Array.from({ length: H1 - H0 + 1 }, (_, k) => el("span", {}, k % 2 ? "" : `${H0 + k}h`))));
+  $("#horas-nota").textContent = `Junta calor, sol, chuva, vento e ar de cada hora${perfil === "todas" ? "" : `, para ${minus(PERFIL[perfil].nome)}`}${lugar == null ? "" : `, com o ar ${MAPA.regioes.find(r => r.n === lugar)?.nome ? `da região ${MAPA.regioes.find(r => r.n === lugar).nome}` : "da região"}`}.`;
+  $("#tab-horas").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, ["Hora", "Situação", "Sensação", "UV", "Chuva", "Rajadas", "Ar"].map((t, i) => el("th", { class: i > 1 ? "n" : "" }, t)))),
+    el("tbody", {}, tem.flatMap(({ n, l }) => l.filter(x => x.r).map(x => el("tr", {}, el("td", {}, `${nomeDoDia(n)}, ${x.h}h`), el("td", {}, el("span", { class: "chip f" + COR_HORA[x.r.n] }, curto(x))), el("td", { class: "n" }, `${nf(x.r.s)} °C`), el("td", { class: "n" }, x.r.uv == null ? "" : nf(x.r.uv)), el("td", { class: "n" }, x.r.ch == null ? "" : `${nf(x.r.ch, 1)} mm`), el("td", { class: "n" }, x.r.rj == null ? "" : `${nf(x.r.rj)} km/h`), el("td", { class: "n" }, x.r.ar == null ? "sem previsão" : String(x.r.ar))))))));
+}
+
+/* Texto e imagem com o resumo do dia, para mandar por mensagem. Seguem o lugar e o público escolhidos. */
+const ENDERECO = "https://ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/";
+function resumoDoDia() {
+  const dia = diaDoCartao(), d = somaDias(hojeISO(), dia), l = blocosDoDia(dia), reg = lugar == null ? null : MAPA.regioes.find(r => r.n === lugar);
+  /* No resumo de amanhã o dia vai pelo nome, porque a mensagem pode ser lida só no dia seguinte. */
+  return { dia, l, horas: dia ? respostaHoras([1]).map(h => ({ ...h, nome: semana(d) })) : respostaHoras(), titulo: "Ar e calor em Porto Alegre", quando: dia ? `Previsão para ${minus(semana(d))}, ${ddmma(d)}` : `${semana(d)}, ${ddmma(d)}, ${as(ULTIMA && horasEntre(ULTIMA, AGORA) <= HORAS_VELHA ? ULTIMA : AGORA)}`,
+    para: [reg && `Região ${reg.nome}`, perfil !== "todas" && PERFIL[perfil].nome].filter(Boolean).join(". ") };
+}
+function textoDoDia() {
+  const r = resumoDoDia();
+  return [`*${r.titulo}*`, r.quando, r.para, "", ...r.l.map(b => `*${b.chip}.* ${b.txt}`), "", r.horas.length && "*Melhor horário para sair*", ...r.horas.map(h => `${h.nome}, ${h.forte}${h.fim}.`), r.horas.length && "", "*O que fazer*", ...r.l.flatMap(b => b.dicas).map(t => `• ${t}`), "", `Dados preliminares. ${ENDERECO}`].filter(x => x !== 0).join("\n").replace(/\n{3,}/g, "\n\n");
+}
+const TINTAS = { 1: ["#dcfce7", "#14532d", "#15803d"], 2: ["#fef3b0", "#633a0c", "#facc15"], 3: ["#ffe6cf", "#8a2f0c", "#f97316"], 4: ["#fee2e2", "#8f1616", "#c81e1e"], 5: ["#f0e4ff", "#581c87", "#6b21a8"] };
+async function imagemDoDia() {
+  const r = resumoDoDia(), W = 1080, H = 1350, M = 60, c = el("canvas", { width: W, height: H }), g = c.getContext("2d"), T = '"IBM Plex Sans", system-ui, sans-serif', C = '"Public Sans", system-ui, sans-serif';
+  await Promise.all([`680 40px ${T}`, `700 40px ${C}`, `400 40px ${C}`].map(f => document.fonts.load(f, "Ação"))).catch(() => {});
+  const escreve = (t, x, y, fonte, cor) => { g.font = fonte; g.fillStyle = cor; g.fillText(t, x, y); }, caixa = (x, y, w, h, rr, cor) => { g.fillStyle = cor; g.beginPath(); g.roundRect(x, y, w, h, rr); g.fill(); };
+  const quebra = (t, w, fonte) => { g.font = fonte; const ls = []; let a = ""; t.split(" ").forEach(p => { const b = a ? a + " " + p : p; if (a && g.measureText(b).width > w) { ls.push(a); a = p; } else a = b; }); return a ? [...ls, a] : ls; };
+  g.fillStyle = "#eef4f5"; g.fillRect(0, 0, W, H);
+  const topo = r.para ? 236 : 200, gr = g.createLinearGradient(0, 0, W, topo); gr.addColorStop(0, "#082f3d"); gr.addColorStop(.5, "#0b3b4c"); gr.addColorStop(1, "#006d77"); g.fillStyle = gr; g.fillRect(0, 0, W, topo); g.fillStyle = "#e76f51"; g.fillRect(0, topo, W, 7);
+  const marca = $(".cabecalho .marca"); if (marca && marca.complete && marca.naturalWidth) g.drawImage(marca, M, (topo - 118) / 2, 116, 118);
+  escreve(r.titulo, M + 146, 96, `680 54px ${T}`, "#f4ffff"); escreve(r.quando, M + 146, 146, `400 33px ${C}`, "#d8eeee"); if (r.para) escreve(quebra(r.para, W - M * 2 - 146, `600 29px ${C}`)[0], M + 146, 192, `600 29px ${C}`, "#d8eeee");
+  let y = topo + 43; const lw = (W - M * 2 - 24 * (r.l.length - 1)) / Math.max(1, r.l.length), linhasT = r.l.map(b => quebra(b.txt, lw - 62, `400 27px ${C}`).slice(0, 4)), at = 108 + 35 * Math.max(1, ...linhasT.map(q => q.length));
+  r.l.forEach((b, i) => { const [f, t, k] = TINTAS[b.cor || b.n], x = M + i * (lw + 24); caixa(x, y, lw, at, 18, f); caixa(x, y, 12, at, [18, 0, 0, 18], k); escreve(b.chip, x + 36, y + 62, `680 ${r.l.length > 1 ? 45 : 54}px ${T}`, t); linhasT[i].forEach((s, n) => escreve(s, x + 36, y + 106 + n * 35, `400 27px ${C}`, t)); });
+  y += at + 30;
+  if (r.horas.length) {
+    const cab = y + 22; escreve("Melhor horário para sair", M, cab + 14, `680 37px ${T}`, "#0b3b4c"); y = cab + 34;
+    r.horas.forEach(h => {
+      const hs = horasDoDia(somaDias(hojeISO(), h.n)), x0 = M, w = (W - M * 2) / hs.length; g.font = `400 31px ${C}`; escreve(`${h.nome}, `, x0, y + 36, `400 31px ${C}`, "#17323c"); let x = x0 + g.measureText(`${h.nome}, `).width; escreve(h.forte, x, y + 36, `750 31px ${C}`, "#17323c"); x += g.measureText(h.forte).width; g.font = `400 31px ${C}`; escreve([h.fim, h.curto, ""].find(f => x + g.measureText(f + ".").width <= W - M || !f) + ".", x, y + 36, `400 31px ${C}`, "#17323c");
+      hs.forEach((q, i) => { g.fillStyle = q.r ? TINTAS[COR_HORA[q.r.n]][2] : "#d5e0e3"; g.fillRect(x0 + i * w, y + 52, w - 3, 35); });
+      y += 100;
+    });
+    Array.from({ length: H1 - H0 + 1 }, (_, i) => i).filter(i => i % 3 === 0).forEach(i => escreve(`${H0 + i}h`, M + i * (W - M * 2) / (H1 - H0 + 1), y + 14, `400 24px ${C}`, "#49646d"));
+    let x = M + 540; [["Bom", 1], ["Cuidado", 2], ["Evite", 4]].reverse().reduce((dir, [t, n]) => { g.font = `600 24px ${C}`; const w = g.measureText(t).width; x = dir - w; escreve(t, x, cab + 12, `600 24px ${C}`, "#49646d"); caixa(x - 34, cab - 8, 24, 20, 4, TINTAS[n][2]); return x - 58; }, W - M);
+    y += 34;
+  }
+  const dicas = r.l.flatMap(b => b.dicas), pe = H - 106; let tam = 36, ls; for (; tam > 23; tam--) { ls = dicas.map(t => quebra(t, W - M * 2 - 34, `400 ${tam}px ${C}`)); if (y + 58 + ls.reduce((a, q) => a + q.length * tam * 1.3 + 10, 0) <= pe - 8) break; }
+  escreve("O que fazer", M, y + 36, `680 37px ${T}`, "#0b3b4c"); y += 58;
+  ls.forEach(q => { g.fillStyle = "#e76f51"; g.beginPath(); g.arc(M + 9, y + tam * .72, 6.5, 0, 7); g.fill(); q.forEach(s => { escreve(s, M + 34, y + tam, `400 ${tam}px ${C}`, "#17323c"); y += tam * 1.3; }); y += 10; });
+  g.fillStyle = "#bdd0d3"; g.fillRect(M, pe, W - M * 2, 2); escreve("ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Sa-de_POA", M, pe + 42, `700 27px ${C}`, "#00666d"); escreve("Dados preliminares. CISC, Diretoria de Vigilância em Saúde de Porto Alegre.", M, pe + 78, `400 24px ${C}`, "#49646d");
+  return new Promise((ok, erro) => c.toBlob(b => b ? ok(b) : erro(new Error("sem imagem")), "image/png"));
+}
+/* Enquanto trabalha, o botão mostra o que está acontecendo e depois volta ao nome dele. */
+async function comAviso(b, espera, feito, f) {
+  const rotulo = b.dataset.rotulo || (b.dataset.rotulo = b.textContent); b.disabled = true; b.textContent = espera;
+  try { b.textContent = await f() || feito; } catch (e) { b.textContent = e && e.name === "AbortError" ? rotulo : "Não deu certo, tente de novo"; if (!e || e.name !== "AbortError") console.warn(rotulo, e); }
+  setTimeout(() => { b.textContent = rotulo; b.disabled = false; }, 2800);
+}
+async function mandaImagem() {
+  const bl = await imagemDoDia(), nome = `Ar_e_calor_POA_${hojeISO()}.png`, arq = new File([bl], nome, { type: "image/png" });
+  /* No celular abre a lista de aplicativos. No computador baixa o arquivo. */
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [arq] })) { await navigator.share({ files: [arq] }); return "Pronto"; }
+  const u = URL.createObjectURL(bl), a = el("a", { href: u, download: nome }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+async function copiaTexto() {
+  const t = textoDoDia(); try { await navigator.clipboard.writeText(t); } catch (e) { const x = el("textarea", { class: "vh" }); x.value = t; document.body.append(x); x.select(); const ok = document.execCommand("copy"); x.remove(); if (!ok) throw e; }
+}
+function mudaEscolha() { lembra(); [["o que fazer", montaHoje], ["melhor horário", montaHoras]].forEach(q => seguro(...q)); }
+
 /* ---------- 2. Próximos dias ---------- */
 const URL_AR = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-30.03&longitude=-51.23&hourly=pm2_5,pm10,ozone,nitrogen_dioxide,aerosol_optical_depth&timezone=America%2FSao_Paulo&past_days=5&forecast_days=5";
 const URL_CALOR = PAINEL_CALOR + "dados/previsao.json", URL_REG = PAINEL_CALOR + "dados/estacoes.json";
@@ -252,9 +433,15 @@ function confereAr(s) {
   return s;
 }
 const lerAr = j => { const h = j && j.hourly; return confereAr({ hora: h && h.time, mp25: numeros(h && h.pm2_5), mp10: numeros(h && h.pm10), o3: numeros(h && h.ozone), no2: numeros(h && h.nitrogen_dioxide), aod: numeros(h && h.aerosol_optical_depth), buscado_em: agoraISO() }); };
+/* Sensação, sol, chuva e rajada de cada hora, para a conta do melhor horário. A chuva é a média dos dois modelos. */
+function lerHoras(h) {
+  const n = h && Array.isArray(h.tempo) && Array.isArray(h.sensacao) ? Math.min(72, h.tempo.length) : 0; if (n < 24 || horasEntre(h.tempo[0], h.tempo[n - 1]) !== n - 1) return null;
+  const v = (k, i) => h[k] && typeof h[k][i] === "number" ? h[k][i] : null, lista = f => Array.from({ length: n }, (_, i) => f(i));
+  return { t0: h.tempo[0], s: lista(i => v("sensacao", i)), uv: lista(i => v("uv", i)), rj: lista(i => v("rajadas", i)), ch: lista(i => { const q = validos([v("chuva_ecmwf", i), v("chuva_gfs", i)]); return q.length ? media(q) : null; }) };
+}
 function lerCalor(j) {
   const d = (j && Array.isArray(j.dias) ? j.dias : []).filter(x => x && /^\d{4}-\d\d-\d\d$/.test(x.data) && x.nivel >= 1 && x.nivel <= 5);
-  if (!d.length) throw new Error("sem dias"); return { gerado_em: j.gerado_em, dias: d.map(x => ({ data: x.data, nivel: x.nivel, sensacao: { max: x.sensacao && x.sensacao.max }, janela: x.janela, publico: x.publico })) };
+  if (!d.length) throw new Error("sem dias"); return { gerado_em: j.gerado_em, horas: lerHoras(j.horario), dias: d.map(x => ({ data: x.data, nivel: x.nivel, sensacao: { max: x.sensacao && x.sensacao.max }, janela: x.janela, publico: x.publico })) };
 }
 function lerReg(j) {
   const nivel = t => /extremo por calor/i.test(t) ? 5 : /muito forte por calor/i.test(t) ? 4 : /forte por calor/i.test(t) ? 3 : /moderado por calor/i.test(t) ? 2 : /^sem estresse/i.test(t) ? 1 : 0;
@@ -273,16 +460,16 @@ function movel(a, i, n) {
 const medido = (est, p, hora) => { const i = POS.get(hora); return i == null || emVerif(est, p, hora) ? null : HIST.series[est][p][i]; };
 
 /* Regra da Agência Europeia do Ambiente. Compara estação e CAMS na mesma hora dos 4 dias
-   anteriores e exige ao menos 3. No ozônio usa a razão, nos demais a diferença. */
+   anteriores e exige ao menos 3. No ozônio usa a razão, nos demais a diferença. A razão é entre as
+   médias dos dias. A média das razões de cada dia dava alarme falso quando o CAMS previa ozônio quase zero. */
 function fatores(est, p, mod, iM, base) {
   return Array.from({ length: 24 }, (_, h) => {
-    const v = [];
+    let n = 0, O = 0, M = 0;
     for (let d = 1; d <= 4; d++) {
       const t = somaHoras(base + "T00:00", h - 24 * d), o = concDe(p, medido(est, p, t)), m = iM.has(t) ? mod[p][iM.get(t)] : null;
-      if (o == null || m == null) continue;
-      if (p !== "o3") v.push(o - m); else if (m > 0) v.push(o / m);
+      if (o != null && m != null) { n++; O += o; M += m; }
     }
-    return v.length >= 3 ? media(v) : null;
+    return n < 3 ? null : p !== "o3" ? (O - M) / n : M > 0 ? O / M : null;
   });
 }
 const aplica = (p, m, f) => m == null || f == null ? null : p === "o3" ? m * f : Math.max(0, m + f);
@@ -312,7 +499,7 @@ function calcula(s, agora) {
   });
   const ajustou = !!dias[1].pior;
   if (!ajustou) EST.forEach(e => PREV.forEach(p => ajus[e.id][p].fill(null)));
-  return { ...s, mod, ajus, dias, base, iA, i0, ajustou };
+  return { ...s, mod, ajus, dias, base, iA, i0, iM, ajustou };
 }
 /* Sem previsão, hoje ainda mostra o que já foi medido. */
 function medidoNoDia(d) {
@@ -351,7 +538,7 @@ function montaDias() {
   }
   const pior = flag.reduce((a, b) => b.q.nivel * 10 + b.cat.n > a.q.nivel * 10 + a.cat.n ? b : a);
   cx.replaceChildren(el("h3", {}, "Calor forte e ar pior no mesmo dia"),
-    el("p", {}, `${junta(flag.map((f, i) => nomeDia(f.d.data, i)))} ${flag.length > 1 ? "juntam" : "junta"} calor nível 3 ou mais e ar fora da faixa Boa, ${em(pior.d.pior.est)}.` + (pior.q.janela ? ` ${maius(naSemana(pior.d.data))}, o horário mais crítico do calor vai das ${pior.q.janela}.` : "")),
+    el("p", {}, `${junta(flag.map((f, i) => nomeDia(f.d.data, i)))} ${flag.length > 1 ? "juntam" : "junta"} calor nível 3 ou mais e ar fora da faixa Boa, ${em(pior.d.pior.est)}.` + (pior.q.janela ? ` ${maius(naSemana(pior.d.data))}, o horário mais crítico do calor vai das ${janelaDe(pior.q)}.` : "")),
     el("dl", {}, el("div", {}, el("dt", {}, `Pelo calor, nível ${pior.q.nivel}`), el("dd", {}, (pior.q.publico || [])[0] || "Siga o Protocolo de Calor.")),
       el("div", {}, el("dt", {}, `Pelo ar, faixa ${pior.cat.nome}`), el("dd", {}, CUID[pior.cat.n].junto)),
       el("div", {}, el("dt", {}, "Janelas"), el("dd", {}, "Se precisar fechar a casa nas horas de mais poluição, garanta ventilação e um lugar fresco."))));
@@ -452,8 +639,11 @@ function montaCuidados() {
   $$("#regua button").forEach((b, i) => b.setAttribute("aria-pressed", String(i + 1 === f)));
   $("#cuid-nome").textContent = "Qualidade do ar " + c.nome.toLowerCase();
   $("#cuid-faixa").textContent = `Índice de ${c.de} a ${c.ate}. ${t.conc} na média de 24 horas.`;
+  const q = calorHoje(), forte = !!q && q.nivel >= 3, cx = $("#cuid-calor"); cx.hidden = !forte;
+  /* Com calor forte, o conselho dele vem antes. Sem isso a faixa Boa mandaria manter tudo ao ar livre num dia perigoso. */
+  if (forte) cx.replaceChildren(el("h3", {}, `Hoje o calor vem primeiro, nível ${q.nivel}`), el("p", {}, `${typeof q.sensacao.max === "number" ? `A sensação chega a ${nf(q.sensacao.max)} °C` : "O calor é forte"}${q.janela ? `, com o pior das ${janelaDe(q)}` : ""}. Siga isto antes da orientação do ar.`), ul(q.publico || []), el("p", { class: "ajuda" }, "Protocolo de Calor de Porto Alegre. Veja mais no ", ligacao(PAINEL_CALOR, "Painel de Sensação Térmica"), "."));
   $("#colunas").replaceChildren(
-    el("div", {}, el("h4", {}, "Toda a população"), ul(t.geral)),
+    el("div", {}, el("h4", {}, "Toda a população"), ul(f === 1 && forte ? ["Pelo ar, dá para manter as atividades de sempre. O calor de hoje pede mais cuidado.", ...t.geral.slice(1)] : t.geral)),
     el("div", {}, el("h4", {}, "Grupos sensíveis"), el("p", { class: "quem" }, "Crianças, pessoas idosas, gestantes e quem tem doença respiratória ou do coração."), ul(t.sens)),
     el("div", {}, el("h4", {}, "Rede de saúde e gestão"), el("p", { class: "quem" }, "Atenção também a quem trabalha ao ar livre e a pessoas em situação de rua."), ul(t.rede)));
 }
@@ -729,10 +919,12 @@ function calculaPrevisao() {
 }
 function desenha() {
   if (!estDe(selecionada)) { selecionada = (porConf()[0] || EST[0]).id; regiao = estDe(selecionada).n ?? 16; }
-  [["manchete", montaManchete], ["satélite na manchete", montaLinhaSat], ["lista", montaLista], ["detalhe", montaDetalhe], ["mapa", montaMapa], ["cartão", montaCartao], ["regiões", montaTabRegioes], ["dias", montaDias], ["estado", montaEstado],
+  [["manchete", montaManchete], ["satélite na manchete", montaLinhaSat], ["lista", montaLista], ["detalhe", montaDetalhe], ["mapa", montaMapa], ["cartão", montaCartao], ["o que fazer", montaHoje], ["melhor horário", montaHoras], ["regiões", montaTabRegioes], ["dias", montaDias], ["estado", montaEstado],
     ["gráfico", () => $("#caixa-graf").open || !previsao ? montaGrafico() : ($("#caixa-graf").hidden = false)], ["régua", montaRegua], ["cuidados", montaCuidados], ["satélite", montaSatelite], ["ano", montaAno], ["confiança", montaConfianca], ["fontes", montaFontes]].forEach(q => seguro(...q));
 }
 function preparaCampos() {
+  $("#sel-lugar").replaceChildren(el("option", { value: "" }, "Cidade toda"), ...[...MAPA.regioes].sort((a, b) => a.nome.localeCompare(b.nome)).map(r => el("option", { value: r.n }, r.nome))); if (!MAPA.regioes.some(r => r.n === lugar)) lugar = null;
+  $("#sel-perfil").replaceChildren(...Object.entries(PERFIL).map(([k, p]) => el("option", { value: k }, p.nome)));
   $("#sel-ano").replaceChildren(el("option", { value: "pior" }, "Pior estação de cada dia"), ...EST.map(e => el("option", { value: e.id }, e.nome))); $("#sel-ano").value = anoEst;
   $("#sel-est").replaceChildren(...EST.map(e => el("option", { value: e.id }, e.nome)));
   $("#seg-pol").replaceChildren(...Object.keys(GRAF).map(p => el("button", { type: "button", "data-pol": p, onclick: () => { poluente = p; montaGrafico(); } }, POL[p].nome)));
@@ -765,6 +957,11 @@ function iniciaCopia() {
   document.body.classList.remove("vazio"); recebeAr(CONGELADO.ar); calculaPrevisao(); preparaCampos(); desenha();
 }
 
+$$("#seg-hoje button").forEach(b => b.addEventListener("click", () => { diaCartao = +b.dataset.dia; montaHoje(); }));
+$("#sel-lugar").addEventListener("change", ev => { lugar = ev.target.value === "" ? null : +ev.target.value; mudaEscolha(); if (lugar != null) escolheRegiao(lugar); });
+$("#btn-imagem").addEventListener("click", ev => comAviso(ev.currentTarget, "Montando a imagem", "Imagem baixada", mandaImagem));
+$("#btn-texto").addEventListener("click", ev => comAviso(ev.currentTarget, "Copiando", "Texto copiado", copiaTexto));
+$("#sel-perfil").addEventListener("change", ev => { perfil = ev.target.value; mudaEscolha(); });
 $("#sel-ano").addEventListener("change", ev => { anoEst = ev.target.value; montaAno(); });
 $$("#seg-ano button").forEach(b => b.addEventListener("click", () => { anoTipo = b.dataset.ano; montaAno(); }));
 $$("#seg-modo button").forEach(b => b.addEventListener("click", () => { modo = b.dataset.modo; montaLista(); montaDetalhe(); }));

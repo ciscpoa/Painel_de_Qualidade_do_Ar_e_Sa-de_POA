@@ -42,6 +42,20 @@
       <p id="manchete-sat" hidden></p>
       <p class="fonte" id="manchete-fonte"></p>
     </div>
+    <div class="hoje painel" id="hoje">
+      <div class="lado"><h3>O que fazer</h3>
+        <div class="seg p" id="seg-hoje" role="group" aria-label="Para qual dia"><button type="button" data-dia="0" aria-pressed="true">Hoje</button><button type="button" data-dia="1" aria-pressed="false">Amanhã</button></div></div>
+      <div class="escolhas"><label>Onde<select id="sel-lugar"></select></label><label>Para quem<select id="sel-perfil"></select></label></div>
+      <div id="hoje-blocos" aria-live="polite"></div>
+      <div class="hoje-pe"><p><strong>Falta de ar intensa ou dor no peito</strong> pedem atendimento de urgência. SAMU 192.</p>
+        <div class="botoes"><button class="btn-tabela" id="btn-imagem" type="button">Imagem para WhatsApp</button><button class="btn-tabela" id="btn-texto" type="button">Copiar texto</button></div></div>
+    </div>
+    <div class="horas painel" id="horas" hidden>
+      <h3>Melhor horário para sair</h3><p class="horas-resp" id="horas-resp" aria-live="polite"></p>
+      <div class="hrs" id="hrs"></div>
+      <p class="ajuda" id="horas-nota"></p>
+      <details class="mais"><summary>Ver hora a hora em tabela</summary><div class="rolagem alta" id="tab-horas" tabindex="0" aria-label="Tabela do melhor horário"></div></details>
+    </div>
     <div class="estacoes painel">
       <div class="lado"><div><h3>Índice de qualidade do ar (IQAr) por estação</h3>
         <p class="ajuda" id="lista-ajuda"></p></div>
@@ -83,6 +97,7 @@
   <section id="cuidados" aria-labelledby="t-cuid">
     <div class="cab-secao"><h2 id="t-cuid">O que fazer em cada faixa</h2>
       <p id="cuid-agora"></p></div>
+    <div class="juntos calor-antes" id="cuid-calor" hidden></div>
     <div class="regua" id="regua" role="group" aria-label="Escolha a faixa do índice"></div>
     <div class="cuid-topo" aria-live="polite"><h3 id="cuid-nome"></h3><p id="cuid-faixa"></p></div>
     <div class="colunas" id="colunas"></div>

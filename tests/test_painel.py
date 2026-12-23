@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 import atualizar_ar
-from ar import helper, historico, iqar, queimadas, smamus
+from ar import calor, helper, historico, iqar, queimadas, smamus
 from ar.config import ESTACOES
 from ar.mapa import Mapa
 from ar.verificacao import Verificacao
@@ -133,3 +133,12 @@ def test_media_de_30_dias_no_comeco_de_marco():
     from atualizar_satelite import dias_da_media
     dias = dias_da_media(dt.date(2027, 3, 1))
     assert {d[:7] for d in dias} == {"2027-01", "2027-02", "2027-03"} and dias[-1] == "2027-01-31"
+
+
+def test_horas_do_calor_para_o_melhor_horario():
+    n = 120
+    h = {"tempo": [f"2026-12-{23 + i // 24}T{i % 24:02d}:00" for i in range(n)], "sensacao": [30.04] * n, "uv": [None] + [5.0] * (n - 1), "rajadas": [41.6] * n, "chuva_ecmwf": [2.0] * n, "chuva_gfs": [None] + [1.0] * (n - 1)}
+    r = calor.horas({"horario": h})
+    assert r["t0"] == "2026-12-23T00:00" and len(r["s"]) == calor.HORAS and r["s"][0] == 30.0 and r["uv"][0] is None and r["rj"][0] == 42
+    assert r["ch"][:2] == [2.0, 1.5]
+    assert calor.horas({}) is None and calor.horas({"horario": {"tempo": h["tempo"][:5], "sensacao": [1] * 5}}) is None
