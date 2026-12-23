@@ -394,6 +394,20 @@ footer p { margin: 0 0 8px; } footer a { color: #00666d; }
 .rosas h4 { margin: 0; font-size: 17px; } .rosas svg { display: block; width: min(100%, 210px); margin: 4px auto; } .rosas figcaption { font-size: 14px; line-height: 1.35; color: var(--tinta2); }
 .rosas path { fill: color-mix(in srgb, var(--contexto) 62%, var(--superficie)); } .rosas path.alta { fill: var(--marca); } .rosas .normal { fill: none; stroke: var(--tinta); stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; } .rosas text { font: 650 13px var(--corpo); fill: var(--tinta2); }
 #tab-ventos { margin-top: 14px; }
+.vem { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 36px; margin: 4px 0 34px; } .vem figure { margin: 0; } .vem h3, #ventos h3 { margin: 0; font-size: 19px; line-height: 1.3; } #vem-texto p { margin: 10px 0 0; max-width: 62ch; } .vem .ajuda { margin-top: 14px; max-width: 66ch; } #ventos .texto { margin-top: 6px; }
+#vem-texto i { display: inline-block; width: 26px; margin-right: 9px; vertical-align: middle; border-top: 3.5px solid var(--med); } #vem-texto i.vai { border-top: 3.5px dashed var(--ajus); }
+.vem svg { display: block; width: 100%; max-width: 480px; height: auto; border-radius: 12px; background: var(--lavagem); } .vem .terra { fill: var(--reg); stroke: var(--superficie); stroke-width: 1.4; stroke-linejoin: round; }
+.vem text { font-family: var(--corpo); } .vem .area { font-size: 13px; font-weight: 600; fill: var(--muda); } .vem .passo { font-size: 13.5px; font-weight: 700; fill: var(--tinta); paint-order: stroke; stroke: var(--reg); stroke-width: 4px; stroke-linejoin: round; }
+.trajeto { fill: none; stroke: var(--med); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; } .trajeto.vai { stroke: var(--ajus); stroke-dasharray: 2 8; } .parada { fill: var(--med); stroke: var(--superficie); stroke-width: 2; } .parada.vai { fill: var(--ajus); } .casa { fill: var(--tinta); stroke: var(--superficie); stroke-width: 2.5; }
+@media (min-width: 900px) { .vem { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: center; } }
+
+/* Mapa de prioridade */
+.prior .rot-cal { padding: 3px 6px; border-radius: 6px; background: var(--superficie); text-shadow: none; } .dists i { min-width: 2px; } .prior-top { display: grid; gap: 18px 44px; padding: clamp(16px, 1.7vw, 24px); } .prior-top h4 { margin: 0; font-size: 18px; } .prior-top .dists { margin-top: 4px; } .prior-top .dists li { grid-template-columns: 146px minmax(0, 1fr) 30px; } .prior-top .dists b { text-align: right; } #seg-prior { margin-bottom: 14px; }
+@media (min-width: 621px) { .prior-top { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); } } @media (min-width: 621px) and (max-width: 1240px) { .prior-top .dists li { grid-template-columns: 136px minmax(0, 1fr) 26px; } }
+.prior { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px 32px; } .prior figure { margin: 0; } .prior svg { display: block; width: 100%; height: auto; } .prior svg path { stroke: var(--superficie); stroke-width: 1.8; stroke-linejoin: round; }
+.prior .rampa { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-size: 14px; color: var(--tinta2); margin-top: 10px; } .prior .rampa i { flex: 0 1 180px; height: 12px; border-radius: 6px; }
+.medidas td { font-size: 14px; padding: 6px 10px; line-height: 1.3; } .medidas th { font-size: 13.5px; padding: 8px 10px; white-space: normal; vertical-align: bottom; } .medidas td:first-child { font-weight: 650; white-space: nowrap; } .medidas td i { display: block; height: 4px; margin: 3px 0 0 auto; border-radius: 2px; background: var(--ajus); min-width: 1px; } .medidas tbody tr:last-child td { border-bottom: 0; }
+@media (min-width: 1100px) { .prior { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); align-items: start; } }
 
 /* O que fazer e melhor horário */
 .hoje, .horas { padding: clamp(16px, 1.7vw, 24px); } .hoje h3, .horas h3 { margin: 0; font-size: 21px; line-height: 1.3; }
@@ -430,6 +444,18 @@ details.painel { padding: 4px 22px; box-shadow: none; } .abre .grafico { margin:
   .rot-cal { font-size: 11.5px; } .dists li { grid-template-columns: 146px minmax(0, 1fr) 56px; }
   .mapa .marc { width: 28px; height: 28px; margin: -14px 0 0 -14px; }
   .regs thead { display: none; } .regs tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; padding: 8px 0; border-bottom: 1px solid var(--grade); } .regs td { border: 0; padding: 2px 10px; } .regs td:first-child { grid-column: 1 / -1; }
+}
+/* Celular: análises fechadas até a pessoa abrir, e alvos de toque maiores. */
+.dobra-btn, .resumo, .so-cel { display: none; }
+@media screen and (max-width: 620px) {
+  .dobra { padding: 16px 18px; border: 1px solid var(--borda); border-radius: 16px; background: var(--superficie); } .dobra.aberta { padding: 0; border: 0; border-radius: 0; background: none; }
+  .dobra-btn { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; color: var(--marca); } .dobra .cab-secao { margin-bottom: 0; } .dobra.aberta .cab-secao { margin-bottom: 18px; }
+  .dobra:not(.aberta) > :not(.cab-secao) { display: none; } .dobra:not(.aberta) .resumo { display: block; color: var(--tinta); font-weight: 600; } .dobra:not(.aberta) .resumo:not(:empty) ~ p, .dobra:not(.aberta) .cab-secao > p:has(+ .resumo:not(:empty)) { display: none; }
+  .hoje .seg button { flex: none; padding: 0 13px; } .so-cel { display: block; margin-top: 10px; } body:not(.tocou) #detalhe { display: none; } .tocou .so-cel { display: none; }
+}
+@media (pointer: coarse) {
+  main a, footer a { padding-block: 10px; } .seg button, .seg.p button { min-height: 44px; } .cabecalho .btn { min-height: 44px; }
+  .marc::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; } .mais > summary { min-height: 44px; }
 }
 @media print {
   .cabecalho { -webkit-print-color-adjust: exact; print-color-adjust: exact; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

@@ -46,7 +46,7 @@ function el(tag, props, ...filhos) {
 const NS = "http://www.w3.org/2000/svg";
 function sv(tag, props, texto) { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(props || {})) e.setAttribute(k, v); if (texto != null) e.textContent = texto; return e; }
 const nf = (v, d = 0) => v == null ? "sem dado" : v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
-const EXT = ["nenhuma", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez"], ext = n => EXT[n] || String(n);
+const EXT = ["nenhuma", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez"], ext = n => EXT[n] || String(n), extM = n => ["nenhum", "um", "dois"][n] || ext(n);
 const SEM = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"], MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const semana = iso => SEM[new Date(iso.slice(0, 10) + "T12:00:00Z").getUTCDay()];
 const agoraISO = () => new Date().toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" }).replace(" ", "T").slice(0, 16);
@@ -84,8 +84,9 @@ addEventListener("scroll", escondeDica, { passive: true });
    ar.json            estações, histórico de 7 dias, previsão do CAMS e reserva do calor (de hora em hora)
    ano.json           índice de cada dia do último ano
    satelite_diario    fumaça, NO₂ de 30 dias e queimadas (todo dia)
-   satelite.json      MP2,5 de longo prazo por satélite     validacao.json   testes com um ano de dados */
-let AR = null, MAPA = null, ANO = null, SAT = null, DIARIO = null, VALID = null;
+   satelite.json      MP2,5 de longo prazo por satélite     validacao.json   testes com um ano de dados
+   regioes.json       moradores e calor do chão por região  america.json     contornos do mapa do caminho do ar */
+let AR = null, MAPA = null, ANO = null, SAT = null, DIARIO = null, VALID = null, REG = null, AM = null;
 let EST = [], HIST = null, POS = new Map(), HISTFIM = "", AGORA = "", ULTIMA = null;
 let calor = { dias: [] }, calorReg = { quando: null, r: {} }, brutoAr = null, previsao = null;
 let modo = "conf", selecionada = null, noMapa = "ar", regiao = null, noSat = "mp25", poluente = "o3", estGraf = null, emTabela = false;
@@ -155,6 +156,7 @@ function montaLinhaSat() {
   const n = nivelFumaca(u.v); p.replaceChildren(`O satélite que passou ${quandoDia(u.d)} ${as("0000-00-00T" + u.h)} `, ...(n ? ["viu ", el("strong", {}, n === 2 ? "sinal claro de fumaça ou poeira" : "sinal fraco de fumaça ou poeira"), " sobre a cidade. "] : ["não viu fumaça sobre a cidade. "]), el("a", { href: "#satelite" }, "Veja o satélite"), ".");
 }
 function escolhe(id) {
+  document.body.classList.add("tocou");
   selecionada = id; $$("[data-est]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.est === id))); montaDetalhe();
 }
 /* O boletim da Fepam é de outra rede e vale para o dia inteiro, não para agora. Só aparece se tiver até 3 dias. */
@@ -741,6 +743,45 @@ function montaFogo() {
     dica: i => [el("div", { class: "t" }, `${semana(D[i].d)}, ${ddmm(D[i].d)}${D[i].f ? "" : ", dia ainda aberto"}`), el("div", {}, el("strong", {}, nf(D[i].rs)), " no Rio Grande do Sul"), el("div", {}, el("strong", {}, nf(D[i].as)), " na América do Sul")] });
 }
 
+/* Por onde passou, nos três dias anteriores, o ar que chega à cidade. Vem pronto da coleta, com um ponto a cada 3 horas. */
+const UF = { "Rio Grande do Sul": "RS", "Santa Catarina": "SC", "Paraná": "PR", "São Paulo": "SP", "Rio de Janeiro": "RJ", "Espírito Santo": "ES", "Minas Gerais": "MG", "Mato Grosso do Sul": "MS", "Mato Grosso": "MT", "Goiás": "GO", "Distrito Federal": "", "Bahia": "BA", "Tocantins": "TO", "Rondônia": "RO", "Acre": "AC", "Amazonas": "AM", "Pará": "PA", "Maranhão": "MA", "Piauí": "PI", "Ceará": "CE", "Pernambuco": "PE", "Paraíba": "PB", "Alagoas": "AL", "Sergipe": "SE", "Rio Grande do Norte": "RN" };
+const COM_O = ["Rio Grande do Sul", "Paraná", "Rio de Janeiro", "Espírito Santo", "Distrito Federal", "Tocantins", "Pará", "Amazonas", "Acre", "Maranhão", "Piauí", "Ceará", "Paraguai", "Uruguai", "Chile", "Peru", "oceano"], COM_A = ["Bahia", "Paraíba", "Argentina", "Bolívia"];
+const sobre = n => `sobre ${COM_O.includes(n) ? "o " : COM_A.includes(n) ? "a " : ""}${n}`;
+/* "Há um dia estava sobre o Paraguai", ou "um dia antes está sobre o Paraguai" quando o ar só chega amanhã. */
+function esteve([a, b, c], amanha) {
+  const d = n => { const t = `${extM(n)} ${n > 1 ? "dias" : "dia"}`; return amanha ? `${t} antes` : `há ${t}`; }, est = amanha ? "está" : "estava", um = d(1), fica = amanha ? "fica" : "ficou";
+  if (a === b && b === c) return `nos três dias anteriores ${fica} ${sobre(a)}`;
+  if (!b) return `${um} ${est} ${sobre(a)}`;
+  if (!c) return a === b ? `nos dois dias anteriores ${fica} ${sobre(a)}` : `${um} ${est} ${sobre(a)} e ${d(2)} ${sobre(b)}`;
+  return a === b ? `nos dois dias anteriores ${fica} ${sobre(a)} e ${d(3)} ${est} ${sobre(c)}` : b === c ? `${um} ${est} ${sobre(a)} e, antes disso, ${sobre(b)}` : `${um} ${est} ${sobre(a)}, ${d(2)} ${sobre(b)} e ${d(3)} ${sobre(c)}`;
+}
+const chegadasDoAr = () => { const C = AR.caminho; return C && C.chegadas && horasEntre(C.buscado_em, AGORA) <= 24 ? C.chegadas : []; };
+const ladoDoAr = p => { const q = p[Math.min(8, p.length - 1)], g = Math.atan2((q[1] - p[0][1]) * Math.cos(p[0][0] * Math.PI / 180), q[0] - p[0][0]) * 180 / Math.PI; return LADOS[Math.round((g + 360) / 45) % 8]; };
+function montaCaminho() {
+  const L = chegadasDoAr(), a = L.find(c => c.t.slice(0, 10) === hojeISO()), m = L.find(c => c.t.slice(0, 10) === somaDias(hojeISO(), 1)), f = $("#fum-caminho"), cx = $("#vem");
+  f.hidden = !a; if (a) f.textContent = `O ar que passa agora a 1.500 metros sobre a cidade veio do ${ladoDoAr(a.p)}. ${maius(esteve(a.nomes))}.`;
+  cx.hidden = !AM || !L.length; if (cx.hidden || !$("#caixa-vem").open) return;
+  /* Enquadra os caminhos com folga e deixa o mapa quadrado. */
+  const pts = L.flatMap(c => c.p), k = Math.cos(25 * Math.PI / 180), [s0, s1, o0, o1] = [Math.min(...pts.map(p => p[0])) - 3, Math.max(...pts.map(p => p[0])) + 3, Math.min(...pts.map(p => p[1])) - 3, Math.max(...pts.map(p => p[1])) + 3];
+  const lado = Math.max(s1 - s0, (o1 - o0) * k, 14), W = 480, e = W / lado, x0 = (o0 + o1) / 2 - lado / k / 2, y0 = (s0 + s1) / 2 + lado / 2, X = lo => (lo - x0) * k * e, Y = la => (y0 - la) * e, f1 = v => v.toFixed(1);
+  const s = sv("svg", { viewBox: `0 0 ${W} ${W}`, role: "img", "aria-label": `Mapa do caminho do ar nos três dias anteriores. ${a ? `O de agora ${esteve(a.nomes)}.` : ""} ${m ? `O de amanhã, ${esteve(m.nomes, true)}.` : ""}` }), nomes = [];
+  AM.areas.forEach(A => {
+    s.append(sv("path", { class: "terra", d: A.p.map(p => { let d = ""; for (let i = 0; i < p.length; i += 2) d += (i ? "L" : "M") + f1(X(p[i])) + " " + f1(Y(p[i + 1])); return d + "Z"; }).join("") }));
+    const p = A.p.reduce((x, y) => y.length > x.length ? y : x), xs = p.filter((_, i) => i % 2 === 0).map(X), ys = p.filter((_, i) => i % 2).map(Y), x = media([Math.max(0, Math.min(...xs)), Math.min(W, Math.max(...xs))]), y = media([Math.max(0, Math.min(...ys)), Math.min(W, Math.max(...ys))]), t = UF[A.n] ?? A.n;
+    if (t && x > 24 && x < W - 24 && y > 16 && y < W - 8 && Math.max(...xs) - Math.min(...xs) > 30) nomes.push({ t, x, y, w: mede(t, "600 13px") / 2 + 4 });
+  });
+  const [la, lo] = (a || m).p[0], passos = [{ t: "Porto Alegre", x: X(lo) + 12, y: Y(la) + 5, dir: true }];
+  if (a) [8, 16, 24].forEach((i, n) => { if (!a.p[i]) return; const dir = !m || !m.p[i] || a.p[i][1] >= m.p[i][1]; passos.push({ t: n ? `${n + 1} dias antes` : "1 dia antes", x: X(a.p[i][1]) + (dir ? 11 : -11), y: Y(a.p[i][0]) + 4.5, dir }); });
+  passos.forEach(p => { const w = mede(p.t, "700 13.5px"); p.x0 = p.dir ? p.x : p.x - w; p.x1 = p.x0 + w; });
+  nomes.forEach(n => { const dy = [0, 19, -19, 34, -34].find(d => !passos.some(p => n.x + n.w > p.x0 && n.x - n.w < p.x1 && Math.abs(n.y + d - p.y) < 17)); if (dy != null) s.append(sv("text", { class: "area", x: f1(n.x), y: f1(n.y + dy), "text-anchor": "middle" }, n.t)); });
+  [[m, "vai"], [a, "veio"]].forEach(([c, cl]) => { if (!c) return;
+    s.append(sv("path", { class: "trajeto " + cl, d: c.p.map((p, i) => (i ? "L" : "M") + f1(X(p[1])) + " " + f1(Y(p[0]))).join("") }));
+    [8, 16, 24].forEach((i, n) => { if (!c.p[i]) return; const b = sv("circle", { class: "parada " + cl, cx: f1(X(c.p[i][1])), cy: f1(Y(c.p[i][0])), r: 5.5 }); b.addEventListener("pointermove", ev => mostraDica(ev.clientX, ev.clientY, el("div", { class: "t" }, cl === "veio" ? "Ar de agora" : "Ar de amanhã ao meio-dia"), el("div", {}, `${["Um dia", "Dois dias", "Três dias"][n]} antes, ${sobre(c.nomes[n])}`))); b.addEventListener("pointerleave", escondeDica); s.append(b); }); });
+  s.append(sv("circle", { class: "casa", cx: f1(X(lo)), cy: f1(Y(la)), r: 7 }), ...passos.map(p => sv("text", { class: "passo", x: f1(p.x), y: f1(p.y), "text-anchor": p.dir ? "start" : "end" }, p.t)));
+  $("#vem-mapa").replaceChildren(s);
+  $("#vem-texto").replaceChildren(...[a && ["veio", "Ar de agora", a], m && ["vai", "Ar de amanhã ao meio-dia", m]].filter(Boolean).map(([cl, t, c]) => el("p", {}, el("i", { class: cl }), el("strong", {}, t + ". "), `Vem do ${ladoDoAr(c.p)}. ${maius(esteve(c.nomes, cl === "vai"))}.`)));
+}
+
 /* Mais poluição é sempre a cor que mais se afasta do fundo, escura no tema claro e clara no escuro. */
 const RAMPAS = { claro: [[222, 236, 238], [135, 190, 194], [0, 109, 119], [11, 48, 62]], escuro: [[36, 70, 80], [48, 118, 128], [109, 198, 198], [226, 250, 248]] };
 const rampa = () => RAMPAS[escuro() ? "escuro" : "claro"];
@@ -822,7 +863,7 @@ function rosa(p, rel, dias) {
   s.append(sv("circle", { cx: c, cy: c, r: R, class: "normal" }), ...[["N", 100, 12], ["L", 194, 105], ["S", 100, 197], ["O", 6, 105]].map(([t, x, y]) => sv("text", { x, y, "text-anchor": "middle" }, t))); return s;
 }
 function montaVentos() {
-  const V = VALID && VALID.ventos, cx = $("#caixa-ventos"); cx.hidden = !V; if (!V || !cx.open) return;
+  const V = VALID && VALID.ventos, cx = $("#caixa-vem"); $("#ventos").hidden = !V; cx.hidden = !V && $("#vem").hidden; if (!V || !cx.open) return;
   const ps = ["so2", "no2", "mp25", "mp10", "o3"].filter(p => V.rel[p]);
   $("#rosas").replaceChildren(...ps.map(p => { const a = V.rel[p].map((v, k) => ({ v, k })).filter(q => q.v != null && q.v >= 15).sort((x, y) => y.v - x.v).slice(0, 2); return el("figure", {}, el("h4", {}, POL[p].nome), rosa(p, V.rel[p], V.dias), el("figcaption", {}, a.length ? `Sobe com vento ${junta(a.map(q => `${LADOS[q.k]} (${comSinal(q.v)})`))}` : "Nenhum lado se destaca")); }));
   $("#tab-ventos").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Vento de"), el("th", { class: "n" }, "Dias"), ps.map(p => el("th", { class: "n" }, POL[p].nome)))), el("tbody", {}, LADOS.map((l, k) => el("tr", {}, el("td", {}, maius(l)), el("td", { class: "n" }, String(V.dias[k])), ps.map(p => el("td", { class: "n" }, V.rel[p][k] == null ? "poucos dias" : comSinal(V.rel[p][k]))))))));
@@ -898,7 +939,7 @@ function montaAnalise() {
 function montaFepam() {
   const l = AR.fepam || [], cx = $("#fepam-dias"); cx.hidden = !l.length; if (!l.length) return;
   const ids = EST.filter(e => e.tipo === "compacta").map(e => e.id), dia = b => { const c = validos(ids.map(id => b.est[id])); return { ...b, mov: b.est.movel ?? null, c, med: c.length ? Math.round(media(c)) : null }; }, D = l.map(dia), par = k => D.filter(b => b[k] != null), dif = k => media(par(k).map(b => b[k] - b.i)), lado = v => Math.abs(v) < 1 ? "igual" : `${nf(Math.abs(v))} pontos ${v < 0 ? "abaixo" : "acima"}`;
-  $("#fepam-texto").textContent = `A Fepam tem uma estação no Menino Deus e publica um boletim por dia. ${D.length === 1 ? `No dia ${ddmm(D[0].d)}` : `Em ${ext(D.length)} dias comparados`}, frente a ela, ${par("mov").length ? `a Unidade Móvel ficou${D.length > 1 ? ", em média," : ""} ${lado(dif("mov"))}` : ""}${par("mov").length && par("med").length ? " e " : ""}${par("med").length ? `as compactas, ${lado(dif("med"))}` : ""}. As estações ficam em bairros diferentes, então alguma diferença é esperada.${D.length < 10 ? " A comparação começou agora e cresce um dia por vez." : ""}`;
+  $("#fepam-texto").textContent = `A Fepam tem uma estação no Menino Deus e publica um boletim por dia. ${D.length === 1 ? `No dia ${ddmm(D[0].d)}` : `Em ${extM(D.length)} dias comparados`}, frente a ela, ${par("mov").length ? `a Unidade Móvel ficou${D.length > 1 ? ", em média," : ""} ${lado(dif("mov"))}` : ""}${par("mov").length && par("med").length ? " e " : ""}${par("med").length ? `as compactas, ${lado(dif("med"))}` : ""}. As estações ficam em bairros diferentes, então alguma diferença é esperada.${D.length < 10 ? " A comparação começou agora e cresce um dia por vez." : ""}`;
   $("#fepam-tab").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, ["Dia", "Poluente", "Fepam", "Unidade Móvel", "Compactas"].map((t, i) => el("th", { class: i > 1 ? "n" : "" }, t)))),
     el("tbody", {}, [...D].reverse().slice(0, 14).map(b => el("tr", {}, el("td", {}, ddmm(b.d)), el("td", {}, POL[b.p].nome), el("td", { class: "n" }, el("span", { class: "chip f" + categoria(b.i).n }, String(b.i))), el("td", { class: "n" }, b.mov == null ? "sem leitura" : el("span", { class: "chip f" + categoria(b.mov).n }, String(b.mov))), el("td", { class: "n" }, b.c.length ? (Math.min(...b.c) === Math.max(...b.c) ? String(b.c[0]) : `${Math.min(...b.c)} a ${Math.max(...b.c)}`) : "sem leitura"))))));
 }
@@ -913,15 +954,56 @@ function montaConfianca() {
   $("#estim-2").textContent = T ? `O ponto fraco são os episódios de um lugar só. Quando a estação escondida saiu da faixa Boa, a média das outras percebeu em ${nf(T.pega)}% das horas.` : "";
   $("#estim-3").textContent = `As estações cobrem ${nf(AR.cobertura)}% da área da cidade, considerando os 2 km de alcance que a SMAMUS informa.`;
   const P = V.previsao || {}, frase = (p, nome) => p && p.cams != null ? `${nome}, o erro médio ${p.ajustado < p.cams ? "caiu" : "foi"} de ${nf(p.cams, 1)} para ${nf(p.ajustado, 1)} µg/m³` : null, fr = validos([frase(P.o3, "No ozônio"), frase(P.mp25, "nas partículas finas")]), G = V.margem;
-  $("#estim-4").hidden = !fr.length; if (fr.length) $("#estim-4").textContent = `A correção da previsão pelas estações foi testada com um ano de dados, sempre para o dia seguinte. ${maius(fr.join(" e, "))}.${G ? ` O maior índice de amanhã acertou a faixa em ${nf(G.faixa_amanha)}% dos dias. Em oito de cada dez, ficou entre ${nf(-G.amanha[0])} pontos abaixo e ${nf(G.amanha[1])} acima do previsto.` : ""}`;
-  const com = new Set(vivas().map(e => e.n)), l = MAPA.regioes.filter(r => !com.has(r.n)).map(r => ({ ...r, dist: distDe(r.n) })).sort((a, b) => b.dist - a.dist), mx = l.length ? l[0].dist : 1;
-  $("#dists").replaceChildren(...l.map(r => el("li", {}, el("span", {}, r.nome), el("i", { style: `width:${r.dist / mx * 100}%` }), el("b", {}, `${nf(r.dist, 1)} km`))));
+  $("#estim-prev").hidden = !fr.length; $("#estim-5").hidden = !G;
+  if (fr.length) $("#estim-4").textContent = `Cada estação corrige o modelo CAMS, sempre para o dia seguinte. ${maius(fr.join(" e, "))}.`;
+  if (G) $("#estim-5").textContent = `O maior índice de amanhã acertou a faixa em ${nf(G.faixa_amanha)}% dos dias. Em oito de cada dez, ficou entre ${nf(-G.amanha[0])} pontos abaixo e ${nf(G.amanha[1])} acima do previsto. É essa a margem que aparece nos próximos dias.`;
+}
+/* Mapa de prioridade. Cada medida vira a posição da região entre as 17, de 0 (a menor) a 100 (a maior).
+   Agir: média de MP2,5, calor do chão e número de crianças e idosos. Nova estação: média entre a nota de agir e a distância da estação mais próxima. */
+const MEDIDAS = [["mp", "MP2,5", v => nf(v, 1)], ["chao", "Calor do chão", v => `${nf(v, 1)} °C`], ["sens", "Crianças e idosos", v => nf(v)], ["km", "Até a estação de ar", v => `${nf(v, 1)} km`]];
+const NOTAS = { agir: "Onde agir primeiro", medir: "Onde pôr a próxima estação" };
+let nota = "agir";
+function prioridade() {
+  if (!REG || !SAT || !SAT.regioes) return null;
+  const l = MAPA.regioes.map(m => { const r = REG.regioes.find(x => x.n === m.n) || {}, s = SAT.regioes.find(x => x.n === m.n) || {}, q = r.pop || null, sens = q && r.c4 + r.i60 + r.i70; return { n: m.n, nome: m.nome, px: m.px, py: m.py, pop: q, sens, parte: q && sens / q, mp: s.pm25 ?? null, chao: r.dia ?? null, km: distDe(m.n), pos: {} }; });
+  if (l.some(r => r.pop == null || r.mp == null)) return null;
+  const usa = MEDIDAS.filter(([k]) => l.every(r => r[k] != null)), base = usa.map(([k]) => k).filter(k => k !== "km");
+  [...base, "km", "parte"].forEach(k => l.forEach(r => { r.pos[k] = (l.filter(x => x[k] < r[k]).length + (l.filter(x => x[k] === r[k]).length - 1) / 2) / (l.length - 1) * 100; }));
+  l.forEach(r => { r.agir = media(base.map(k => r.pos[k])); r.medir = (r.agir + r.pos.km) / 2; r.alt = media(base.map(k => r.pos[k === "sens" ? "parte" : k])); });
+  const ordem = k => [...l].sort((a, b) => b[k] - a[k]), tres = k => ordem(k).slice(0, 3).map(r => r.n).sort().join();
+  return { usa, agir: ordem("agir"), medir: ordem("medir"), firme: tres("agir") === tres("alt") };
+}
+function montaPrioridade() {
+  const P = prioridade(), cx = $("#caixa-prior"), top = $("#prior-top"); cx.hidden = !P;
+  const barras = (l, v, t) => el("ol", { class: "dists" }, l.map(r => el("li", {}, el("span", {}, r.nome), el("i", { style: `width:${v(r)}%` }), el("b", {}, t(r)))));
+  if (!P) {
+    const com = new Set(vivas().map(e => e.n)), l = MAPA.regioes.filter(r => !com.has(r.n)).map(r => ({ ...r, dist: distDe(r.n) })).sort((a, b) => b.dist - a.dist), mx = l.length ? l[0].dist : 1;
+    $("#prior-t").textContent = "Regiões mais longe de uma estação de ar"; $("#prior-texto").textContent = "Distância média até a estação mais próxima, nas regiões sem estação.";
+    top.replaceChildren(barras(l, r => r.dist / mx * 100, r => `${nf(r.dist, 1)} km`)); return;
+  }
+  const tres = k => junta(P[k].slice(0, 3).map(r => r.nome)), chao = P.usa.some(([k]) => k === "chao");
+  $("#prior-t").textContent = "Onde agir e onde medir primeiro";
+  $("#prior-texto").textContent = `Para agir, ${tres("agir")} vêm primeiro. A nota junta partículas finas${chao ? ", calor do chão" : ""} e número de crianças pequenas e idosos. Para a próxima estação de ar, que conta também a distância, ${tres("medir")}.`;
+  top.replaceChildren(...["agir", "medir"].map(k => el("div", {}, el("h4", {}, NOTAS[k]), barras(P[k].slice(0, 5), r => r[k], r => nf(r[k])))));
+  if (!cx.open) return;
+  $$("#seg-prior button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.nota === nota)));
+  const l = P[nota], v = l.map(r => r[nota]), lo = Math.min(...v), hi = Math.max(...v), s = sv("svg", { viewBox: `0 0 ${MAPA.w} ${MAPA.h}`, role: "img", "aria-label": `${NOTAS[nota]}. As três primeiras regiões são ${tres(nota)}. As notas estão na tabela.` });
+  MAPA.regioes.forEach(m => { const i = l.findIndex(x => x.n === m.n), r = l[i], p = sv("path", { d: m.d, fill: corRampa((r[nota] - lo) / ((hi - lo) || 1)) }); p.addEventListener("pointermove", ev => mostraDica(ev.clientX, ev.clientY, el("div", { class: "t" }, `${i + 1}º lugar, nota ${nf(r[nota])}`), el("div", {}, el("strong", {}, r.nome)), el("div", {}, `${nf(r.pop)} moradores, ${nf(r.sens)} crianças pequenas e idosos`))); p.addEventListener("pointerleave", escondeDica); s.append(p); });
+  $("#prior-mapa").replaceChildren(s, ...l.slice(0, 5).map((r, i) => el("span", { class: "rot-cal", style: `left:${r.px}%;top:${r.py}%` }, `${i + 1}º`)), ...(nota === "medir" ? EST.map(e => el("span", { class: "sat-est", style: `left:${e.x}%;top:${e.y}%`, title: e.nome })) : []));
+  $("#prior-rampa").replaceChildren("menor nota", el("i", { style: `background:linear-gradient(90deg,${rampa().map(c => `rgb(${c})`).join()})` }), "maior nota", ...(nota === "medir" ? [el("span", { class: "sat-leg" }, el("span", { class: "sat-est" }), "estação de ar")] : []));
+  $("#prior-tab").replaceChildren(el("table", { class: "medidas" }, el("thead", {}, el("tr", {}, el("th", {}, "Região"), P.usa.map(([, t]) => el("th", { class: "n" }, t)), el("th", { class: "n" }, "Moradores"), el("th", { class: "n" }, "Nota para agir"), el("th", { class: "n" }, "Nota para estação"))),
+    el("tbody", {}, l.map((r, i) => el("tr", {}, el("td", {}, `${i + 1}º ${r.nome}`), P.usa.map(([k, , f]) => el("td", { class: "n" }, f(r[k]), el("i", { style: `width:${r.pos[k]}%` }))), el("td", { class: "n" }, nf(r.pop)), ["agir", "medir"].map(k => el("td", { class: "n" }, k === nota ? el("strong", {}, nf(r[k])) : nf(r[k]))))))));
+  $("#prior-nota").textContent = `Cada medida vira a posição da região entre as ${l.length}, e a barra mostra essa posição. A nota para agir é a média das ${ext(P.usa.length - 1)} primeiras. A nota para a próxima estação é a média entre ela e a distância. MP2,5 é o do satélite, em µg/m³, ${SAT.pm25.rotulo}. ${REG.calor ? `Calor do chão é a temperatura de ruas, telhados e plantas no começo da tarde, também por satélite, nos ${REG.calor}. ` : ""}Moradores, crianças de até 4 anos e pessoas de 60 anos ou mais são do Censo 2022.${P.firme ? " As três primeiras para agir continuam as mesmas se a conta usar a porcentagem de crianças e idosos no lugar do número de pessoas." : " A ordem para agir muda se a conta usar a porcentagem de crianças e idosos no lugar do número de pessoas."} Os pesos são uma sugestão, e a equipe pode mudar.`;
 }
 function montaFontes() {
   const t = (id, x) => { $(id).textContent = x || "Sem dado ainda"; }, c = previsao || AR.cams, u = ultimaFumaca(), Q = DIARIO && DIARIO.queimadas;
   t("#font-est", AR.helper_em && `De hora em hora. A última coleta foi ${as(AR.helper_em)} de ${ddmm(AR.helper_em)}.`);
   t("#font-cams", c && c.buscado_em && `O modelo sai duas vezes por dia. Buscado ${as(c.buscado_em)} de ${ddmm(c.buscado_em)}.`);
   t("#font-calor", calor.gerado_em && `Lido quando a página abre. Previsão gerada ${as(calor.gerado_em)} de ${ddmm(calor.gerado_em)}.`);
+  const B = (AR.fepam || []).at(-1), V = AR.vento, K = AR.caminho;
+  t("#font-fepam", B && `Uma vez por dia. O último é o de ${ddmm(B.d)}.`);
+  t("#font-vento", V && `De hora em hora, e o caminho a cada seis horas. Buscado ${as(V.buscado_em)} de ${ddmm(V.buscado_em)}.${K && K.buscado_em.slice(0, 13) !== V.buscado_em.slice(0, 13) ? ` O caminho, ${as(K.buscado_em)}.` : ""}`);
+  $("#linha-chao").hidden = !(REG && REG.calor);
   t("#font-s5p", u && `Uma ou duas passagens por dia, no início da tarde. A última com dado foi em ${ddmm(u.d)}.`);
   t("#font-inpe", Q && Q.em && `Várias vezes por dia. Buscado ${as(Q.em)} de ${ddmm(Q.em)}.`);
   t("#font-satpm", SAT && SAT.pm25 && `Uma vez por ano. O mapa usa a ${SAT.pm25.rotulo}.`);
@@ -930,7 +1012,7 @@ function montaFontes() {
 /* ---------- Tema, cópia e início ---------- */
 const raiz = document.documentElement, btTema = $("#tema"), mq = matchMedia("(prefers-color-scheme: dark)");
 const escuro = () => raiz.dataset.theme ? raiz.dataset.theme === "dark" : mq.matches;
-const rotTema = () => { btTema.textContent = escuro() ? "Tema claro" : "Tema escuro"; if (AR) montaSatMapa(); };
+const rotTema = () => { btTema.textContent = escuro() ? "Tema claro" : "Tema escuro"; if (AR) { montaSatMapa(); seguro("prioridade", montaPrioridade); } };
 btTema.addEventListener("click", () => { raiz.dataset.theme = escuro() ? "light" : "dark"; rotTema(); });
 mq.addEventListener("change", rotTema); rotTema();
 
@@ -943,7 +1025,7 @@ async function guardaCopia() {
     let css = await (await pega("estilo.css")).text(), html = ORIGINAL; const js = await (await pega("app.js")).text();
     for (const u of new Set([...css.matchAll(/url\("(fonts\/[^"]+)"\)/g)].map(m => m[1]))) css = css.split(u).join(await embute(u));
     for (const u of new Set([...html.matchAll(/(?:src|href)="(img\/[^"]+)"/g)].map(m => m[1]))) html = html.split(`"${u}"`).join(`"${await embute(u)}"`);
-    const estado = JSON.stringify({ quando: q, ar: AR, mapa: MAPA, ano: ANO, sat: SAT, diario: DIARIO, valid: VALID, previsao: brutoAr, calor, calorReg }).replace(/</g, "\\u003c");
+    const estado = JSON.stringify({ quando: q, ar: AR, mapa: MAPA, ano: ANO, sat: SAT, diario: DIARIO, valid: VALID, reg: REG, america: AM, previsao: brutoAr, calor, calorReg }).replace(/</g, "\\u003c");
     html = html.replace(/<link rel="stylesheet" href="estilo\.css">/, () => `<style>\n${css}\n</style>`)
       .replace(/(<script id="congelado" type="application\/json">)[\s\S]*?(<\/script>)/, (_, a, z) => a + estado + z)
       .replace(/<script src="app\.js"><\/script>/, () => `<script>\n${js}\n<\/script>`);
@@ -953,6 +1035,19 @@ async function guardaCopia() {
   setTimeout(() => { b.textContent = rotulo; b.disabled = false; }, 3500);
 }
 
+/* No celular as partes de análise começam fechadas, com o resumo à mostra. Os gráficos precisam da largura, então são refeitos ao abrir. */
+function abreDobra(s, abre) {
+  if (!s || s.classList.contains("aberta") === abre) return;
+  const b = s.querySelector(".dobra-btn"); s.classList.toggle("aberta", abre); b.setAttribute("aria-expanded", String(abre)); b.textContent = abre ? "Fechar" : b.dataset.abre; if (abre && AR) desenha();
+}
+function montaResumos() {
+  const c = ANO && contaAno("conf"), a = chegadasDoAr().find(x => x.t.slice(0, 10) === hojeISO()), P = prioridade(), tres = k => junta(P[k].slice(0, 3).map(r => r.nome));
+  $("#res-sat").textContent = [ultimaFumaca() && $("#fum-titulo").textContent, a && `O ar de agora veio do ${ladoDoAr(a.p)}`].filter(Boolean).map(t => t + ".").join(" ");
+  $("#res-ano").textContent = c ? `Na pior estação de cada dia, foram ${dias_(c[2])} na faixa Moderada e ${dias_(c[3] + c[4] + c[5])} em Ruim ou pior.` : "";
+  $("#res-prior").textContent = P ? `Para agir, ${tres("agir")} vêm primeiro. Para a próxima estação de ar, ${tres("medir")}.` : "";
+  const v = AR.verificacao.length, G = VALID && VALID.margem;
+  $("#res-conf").textContent = `${v ? `${maius(ext(v))} ${v === 1 ? "leitura precisa" : "leituras precisam"} de verificação com a SMAMUS.` : "Nenhuma leitura está em verificação."}${G ? ` A previsão de amanhã acertou a faixa em ${nf(G.faixa_amanha)}% dos dias do último ano.` : ""}`;
+}
 const seguro = (nome, f) => { try { f(); } catch (e) { console.error(nome, e); } };
 function calculaPrevisao() {
   previsao = null; if (brutoAr) try { previsao = calcula(confereAr(brutoAr), AGORA); } catch (e) { console.warn("previsão", e); }
@@ -961,7 +1056,7 @@ function calculaPrevisao() {
 function desenha() {
   if (!estDe(selecionada)) { selecionada = (porConf()[0] || EST[0]).id; regiao = estDe(selecionada).n ?? 16; }
   [["manchete", montaManchete], ["satélite na manchete", montaLinhaSat], ["lista", montaLista], ["detalhe", montaDetalhe], ["mapa", montaMapa], ["cartão", montaCartao], ["o que fazer", montaHoje], ["melhor horário", montaHoras], ["regiões", montaTabRegioes], ["dias", montaDias], ["estado", montaEstado],
-    ["gráfico", () => $("#caixa-graf").open || !previsao ? montaGrafico() : ($("#caixa-graf").hidden = false)], ["régua", montaRegua], ["cuidados", montaCuidados], ["satélite", montaSatelite], ["ano", montaAno], ["ventos", montaVentos], ["confiança", montaConfianca], ["Fepam", montaFepam], ["fontes", montaFontes]].forEach(q => seguro(...q));
+    ["gráfico", () => $("#caixa-graf").open || !previsao ? montaGrafico() : ($("#caixa-graf").hidden = false)], ["régua", montaRegua], ["limites", montaTabelaFaixas], ["cuidados", montaCuidados], ["satélite", montaSatelite], ["caminho do ar", montaCaminho], ["ventos", montaVentos], ["ano", montaAno], ["confiança", montaConfianca], ["prioridade", montaPrioridade], ["Fepam", montaFepam], ["resumos", montaResumos], ["fontes", montaFontes]].forEach(q => seguro(...q));
 }
 function preparaCampos() {
   $("#sel-lugar").replaceChildren(el("option", { value: "" }, "Cidade toda"), ...[...MAPA.regioes].sort((a, b) => a.nome.localeCompare(b.nome)).map(r => el("option", { value: r.n }, r.nome))); if (!MAPA.regioes.some(r => r.n === lugar)) lugar = null;
@@ -976,8 +1071,8 @@ async function recarrega(forca) {
   if (CONGELADO || carregando) return; carregando = true;
   const t = "?t=" + Math.floor(Date.now() / 6e4), le = (n, ms = 15000) => busca(`dados/${n}.json${t}`, ms);
   try {
-    const [a, m, y, s, d, v] = await Promise.allSettled([le("ar"), MAPA || le("mapa"), le("ano"), SAT || le("satelite"), le("satelite_diario"), VALID || le("validacao")]), bom = r => r.status === "fulfilled" ? r.value : null;
-    MAPA = bom(m) || MAPA; ANO = bom(y) || ANO; SAT = bom(s) || SAT; DIARIO = bom(d) || DIARIO; VALID = bom(v) || VALID;
+    const [a, m, y, s, d, v, g, w] = await Promise.allSettled([le("ar"), MAPA || le("mapa"), le("ano"), SAT || le("satelite"), le("satelite_diario"), VALID || le("validacao"), REG || le("regioes"), AM || le("america")]), bom = r => r.status === "fulfilled" ? r.value : null;
+    MAPA = bom(m) || MAPA; ANO = bom(y) || ANO; SAT = bom(s) || SAT; DIARIO = bom(d) || DIARIO; VALID = bom(v) || VALID; REG = bom(g) || REG; AM = bom(w) || AM;
     if (!bom(a) || !MAPA) { if (!AR) throw a.reason || m.reason || new Error("sem dados"); }
     else recebeAr(bom(a));
     if (AR.calor && !calor.dias.length) calor = AR.calor; if (AR.calorReg && !calorReg.quando) calorReg = AR.calorReg;
@@ -994,7 +1089,7 @@ async function recarrega(forca) {
   } finally { carregando = false; }
 }
 function iniciaCopia() {
-  MAPA = CONGELADO.mapa; ANO = CONGELADO.ano; SAT = CONGELADO.sat; DIARIO = CONGELADO.diario; VALID = CONGELADO.valid; calor = CONGELADO.calor; calorReg = CONGELADO.calorReg; brutoAr = CONGELADO.previsao;
+  MAPA = CONGELADO.mapa; ANO = CONGELADO.ano; SAT = CONGELADO.sat; DIARIO = CONGELADO.diario; VALID = CONGELADO.valid; REG = CONGELADO.reg; AM = CONGELADO.america; calor = CONGELADO.calor; calorReg = CONGELADO.calorReg; brutoAr = CONGELADO.previsao;
   document.body.classList.remove("vazio"); recebeAr(CONGELADO.ar); calculaPrevisao(); preparaCampos(); desenha();
 }
 
@@ -1011,10 +1106,14 @@ $$("#seg-sat button").forEach(b => b.addEventListener("click", () => { noSat = b
 $("#sel-est").addEventListener("change", ev => { estGraf = ev.target.value; montaGrafico(); });
 $("#btn-tabela").addEventListener("click", () => { emTabela = !emTabela; montaGrafico(); });
 $("#caixa-graf").addEventListener("toggle", ev => { if (ev.target.open) montaGrafico(); });
-$("#caixa-ventos").addEventListener("toggle", ev => { if (ev.target.open) montaVentos(); });
+$("#caixa-vem").addEventListener("toggle", ev => { if (ev.target.open) { montaCaminho(); montaVentos(); } });
+$$("#seg-prior button").forEach(b => b.addEventListener("click", () => { nota = b.dataset.nota; montaPrioridade(); }));
+$("#caixa-prior").addEventListener("toggle", ev => { if (ev.target.open) montaPrioridade(); });
 $("#caixa-sat").addEventListener("toggle", ev => { if (ev.target.open) { montaSatMapa(); montaSatExtra(); } });
 $("#caixa-verif").addEventListener("toggle", ev => { if (ev.target.open) montaAnalise(); });
 $("#guardar").addEventListener("click", guardaCopia);
+$$(".dobra-btn").forEach(b => { b.dataset.abre = b.textContent; b.addEventListener("click", () => { const s = b.closest(".dobra"); abreDobra(s, !s.classList.contains("aberta")); }); });
+document.addEventListener("click", ev => { const a = ev.target.closest('a[href^="#"]'), t = a && document.getElementById(a.getAttribute("href").slice(1)); if (t) abreDobra(t.closest(".dobra"), true); });
 let larg = $("main").clientWidth;
 new ResizeObserver(() => { const w = $("main").clientWidth; if (!AR || Math.abs(w - larg) < 2) { larg = AR ? larg : w; return; } larg = w; [montaSatelite, montaAno, montaConfianca].forEach(f => seguro("largura", f)); if (previsao && !emTabela && $("#caixa-graf").open) montaGrafico(); }).observe($("main"));
 if (CONGELADO) iniciaCopia();

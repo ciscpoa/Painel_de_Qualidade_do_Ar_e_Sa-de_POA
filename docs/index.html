@@ -28,7 +28,7 @@
 </header>
 <div class="prototipo" role="note"><p class="largura"><strong id="faixa-fase">Painel em fase de teste, com dados preliminares.</strong> <span id="faixa-topo"></span></p></div>
 <nav class="atalhos" aria-label="Seções do painel"><div class="largura">
-  <a href="#agora">Agora</a><a href="#dias">Próximos dias</a><a href="#cuidados">O que fazer</a><a href="#satelite" id="nav-sat" hidden>Satélite</a><a href="#ano">Último ano</a><a href="#confianca">Confiança nos dados</a><a href="#dados">Sobre os dados</a>
+  <a href="#agora">Agora</a><a href="#dias">Próximos dias</a><a href="#cuidados">O que fazer</a><a href="#satelite" id="nav-sat" hidden>Fumaça e satélite</a><a href="#ano">Último ano</a><a href="#prioridade">Prioridades</a><a href="#confianca">Confiança nos dados</a><a href="#dados">Sobre os dados</a>
 </div></nav>
 
 <main class="largura" id="principal">
@@ -63,6 +63,7 @@
       <div class="linha regua-topo" aria-hidden="true"><span></span><div class="faixas" id="faixas-topo"></div><b>Poluente</b></div>
       <ul class="lista" id="lista"></ul>
       <p class="fepam" id="fepam" hidden></p>
+      <p class="ajuda so-cel">Toque em uma estação para ver cada poluente.</p>
       <div class="detalhe" id="detalhe" aria-live="polite"></div>
     </div>
     <figure class="mapa painel">
@@ -96,9 +97,9 @@
       </figure></details>
   </section>
 
-  <section id="cuidados" aria-labelledby="t-cuid">
+  <section id="cuidados" class="dobra" aria-labelledby="t-cuid">
     <div class="cab-secao"><h2 id="t-cuid">O que fazer em cada faixa</h2>
-      <p id="cuid-agora"></p></div>
+      <p id="cuid-agora"></p><button type="button" class="btn-tabela dobra-btn" aria-expanded="false" aria-controls="cuidados">Ver a orientação por faixa</button></div>
     <div class="juntos calor-antes" id="cuid-calor" hidden></div>
     <div class="regua" id="regua" role="group" aria-label="Escolha a faixa do índice"></div>
     <div class="cuid-topo" aria-live="polite"><h3 id="cuid-nome"></h3><p id="cuid-faixa"></p></div>
@@ -108,17 +109,26 @@
     <p class="obs">Resumo da <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Nota Técnica nº 103/2026 do Ministério da Saúde</a>, que toma como base o MP2,5 na média de 24 horas.</p>
   </section>
 
-  <section id="satelite" aria-labelledby="t-sat" hidden>
-    <div class="cab-secao"><h2 id="t-sat">O que o satélite mostra</h2>
-      <p>O satélite vê a cidade inteira, também onde não há estação. Ele ajuda a perceber fumaça que vem de longe e a saber onde o ar costuma ser pior.</p></div>
+  <section id="satelite" class="dobra" aria-labelledby="t-sat" hidden>
+    <div class="cab-secao"><h2 id="t-sat">Fumaça, vento e satélite</h2>
+      <p>O satélite vê a cidade inteira, também onde não há estação, e ajuda a perceber fumaça que vem de longe. O vento mostra de que lado o ar chega.</p><p class="resumo" id="res-sat"></p><button type="button" class="btn-tabela dobra-btn" aria-expanded="false" aria-controls="satelite">Ver fumaça, queimadas e vento</button></div>
     <div class="fumaca painel" id="fumaca" hidden>
-      <div class="fum-texto"><h3 id="fum-titulo"></h3><p id="fum-apoio"></p><p id="fum-previsao"></p>
+      <div class="fum-texto"><h3 id="fum-titulo"></h3><p id="fum-apoio"></p><p id="fum-previsao"></p><p id="fum-caminho" hidden></p>
         <h4 id="fogo-titulo" hidden>Queimadas detectadas pelo INPE</h4><dl class="fogo" id="fogo"></dl><p class="ajuda" id="fogo-nota"></p></div>
       <div class="fum-graf">
         <p class="ajuda" id="g-fum-t">Sinal de fumaça sobre a cidade, por dia</p><div class="graf-area" id="g-fum"></div>
         <div id="caixa-fogo" hidden><p class="ajuda" id="g-fogo-t">Áreas com fogo no Rio Grande do Sul, por dia</p><div class="graf-area" id="g-fogo"></div></div>
       </div>
     </div>
+    <details class="painel abre" id="caixa-vem" hidden><summary>Ver de onde vem o ar e com que vento cada poluente sobe</summary><div class="corpo">
+      <div class="vem" id="vem" hidden><figure id="vem-mapa"></figure>
+        <div><h3>O caminho do ar até Porto Alegre</h3><div id="vem-texto"></div>
+          <p class="ajuda">Cada ponto do mapa é um dia a menos. A conta segue para trás o vento a 1.500 metros, a altura em que a fumaça das queimadas costuma viajar. Mostra o lado de onde o ar veio. O lugar exato pode errar em centenas de quilômetros.</p></div></div>
+      <div id="ventos" hidden><h3>Com que vento cada poluente sobe</h3>
+        <p class="texto">Cada gráfico mostra quanto o poluente ficou acima ou abaixo do normal no último ano, conforme o lado de onde o vento veio no dia. O círculo tracejado é o normal. A pétala que passa dele é poluição acima do normal.</p>
+        <div class="rosas" id="rosas"></div>
+        <p class="ajuda">Isso aponta um lado para investigar e não prova a origem, porque o vento muda junto com a temperatura e a chuva. O SO₂ inclui as leituras que estão em verificação.</p>
+        <div class="rolagem" id="tab-ventos"></div></div></div></details>
     <details class="painel abre" id="caixa-sat" hidden><summary>Ver onde o ar costuma ser pior, no mapa do satélite</summary><div class="corpo">
     <div class="sat" id="sat-mapas">
       <figure class="painel"><div class="lado mapa-topo"><div><h3 id="sat-rot"></h3><p class="ajuda" id="sat-ajuda"></p></div>
@@ -130,9 +140,9 @@
     </div></details>
   </section>
 
-  <section id="ano" aria-labelledby="t-ano">
+  <section id="ano" class="dobra" aria-labelledby="t-ano">
     <div class="cab-secao"><h2 id="t-ano">Último ano</h2>
-      <p id="ano-apoio"></p></div>
+      <p id="ano-apoio"></p><p class="resumo" id="res-ano"></p><button type="button" class="btn-tabela dobra-btn" aria-expanded="false" aria-controls="ano">Ver o calendário do ano</button></div>
     <div class="ano painel">
       <div class="graf-ctrl"><label class="vh" for="sel-ano">Estação do calendário</label><select id="sel-ano"></select>
         <div class="seg" id="seg-ano" role="group" aria-label="Qual índice o calendário mostra"><button type="button" data-ano="conf" aria-pressed="true">Conferido</button><button type="button" data-ano="pub" aria-pressed="false">Publicado</button></div></div>
@@ -140,16 +150,21 @@
       <div class="leg-cal" id="leg-cal"></div>
       <div class="sobra" id="sobra"></div>
     </div>
-    <details class="painel abre" id="caixa-ventos" hidden><summary>Ver com que vento cada poluente sobe</summary><div class="corpo">
-      <p class="texto">Cada gráfico mostra quanto o poluente ficou acima ou abaixo do normal, conforme o lado de onde o vento veio no dia. O círculo tracejado é o normal. A pétala que passa dele é poluição acima do normal.</p>
-      <div class="rosas" id="rosas"></div>
-      <p class="ajuda">Isso aponta um lado para investigar e não prova a origem, porque o vento muda junto com a temperatura e a chuva. O SO₂ inclui as leituras que estão em verificação.</p>
-      <div class="rolagem" id="tab-ventos"></div></div></details>
   </section>
 
-  <section id="confianca" aria-labelledby="t-conf">
+  <section id="prioridade" class="dobra" aria-labelledby="prior-t">
+    <div class="cab-secao"><h2 id="prior-t">Onde agir e onde medir primeiro</h2>
+      <p id="prior-texto"></p><p class="resumo" id="res-prior"></p><button type="button" class="btn-tabela dobra-btn" aria-expanded="false" aria-controls="prioridade">Ver as notas por região</button></div>
+    <div class="prior-top painel" id="prior-top"></div>
+    <details class="painel abre" id="caixa-prior" hidden><summary>Ver as 17 regiões no mapa e na tabela</summary><div class="corpo">
+      <div class="seg p" id="seg-prior" role="group" aria-label="Qual prioridade mostrar"><button type="button" data-nota="agir" aria-pressed="true">Agir</button><button type="button" data-nota="medir" aria-pressed="false">Próxima estação</button></div>
+      <div class="prior"><figure><div class="mapa-caixa" id="prior-mapa"></div><div class="rampa" id="prior-rampa"></div></figure><div><div class="rolagem" id="prior-tab"></div><p class="ajuda" id="prior-nota"></p></div></div>
+    </div></details>
+  </section>
+
+  <section id="confianca" class="dobra" aria-labelledby="t-conf">
     <div class="cab-secao"><h2 id="t-conf">Quanto dá para confiar</h2>
-      <p id="conf-apoio"></p></div>
+      <p id="conf-apoio"></p><p class="resumo" id="res-conf"></p><button type="button" class="btn-tabela dobra-btn" aria-expanded="false" aria-controls="confianca">Ver as análises</button></div>
     <div class="rolagem painel" id="verif-tab"></div>
     <details class="painel abre" id="caixa-verif" hidden><summary>Ver a análise destas leituras</summary><div class="corpo">
     <div class="verifs">
@@ -169,9 +184,9 @@
     </div>
     <div class="estim">
       <div><h3>Onde não há estação, o valor é estimado</h3>
-        <p id="estim-1"></p><p id="estim-2"></p><p id="estim-3"></p><p id="estim-4" hidden></p></div>
-      <div><h3>Regiões mais longe de uma estação de ar</h3>
-        <p class="ajuda">Distância média até a estação mais próxima, nas regiões sem estação</p><ul class="dists" id="dists"></ul></div>
+        <p id="estim-1"></p><p id="estim-2"></p><p id="estim-3"></p></div>
+      <div id="estim-prev" hidden><h3>A previsão foi testada com um ano de dados</h3>
+        <p id="estim-4"></p><p id="estim-5" hidden></p></div>
     </div>
   </section>
 
@@ -181,23 +196,34 @@
       <thead><tr><th>Informação</th><th>Fonte</th><th>Atualização</th></tr></thead><tbody>
       <tr><td>Estações de ar</td><td>Rede da SMAMUS, pela API da Helper. As horas que faltam são completadas com a <a href="https://qualidadedoarpoa.com/poluentesMonitorados.php" target="_blank" rel="noopener noreferrer">consulta pública da SMAMUS</a>. Os valores são o índice de cada poluente. A concentração foi calculada a partir dele e é aproximada</td><td id="font-est"></td></tr>
       <tr><td>Previsão do ar</td><td>Modelo CAMS global, do Copernicus, via <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0), com grade de cerca de 45 km</td><td id="font-cams"></td></tr>
-      <tr><td>Calor por dia e por região</td><td><a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/" target="_blank" rel="noopener noreferrer">Painel de Sensação Térmica</a> do CISC</td><td id="font-calor"></td></tr>
+      <tr><td>Boletim da Fepam</td><td>Estação do Menino Deus, no <a href="https://ww3.fepam.rs.gov.br/qualidade/boletim_qualidade_ar.asp" target="_blank" rel="noopener noreferrer">boletim diário da Fepam</a></td><td id="font-fepam"></td></tr>
+      <tr><td>Calor, chuva, sol e rajadas</td><td><a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/" target="_blank" rel="noopener noreferrer">Painel de Sensação Térmica</a> do CISC, por hora, por dia e por região</td><td id="font-calor"></td></tr>
+      <tr><td>Vento e caminho do ar</td><td>Modelo do ECMWF, via <a href="https://open-meteo.com/en/docs/ecmwf-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0). Os contornos do mapa são do Natural Earth</td><td id="font-vento"></td></tr>
+      <tr><td>Vento do último ano</td><td>Arquivo histórico do <a href="https://open-meteo.com/en/docs/historical-weather-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0)</td><td>Uma vez por mês</td></tr>
       <tr><td>Sinal de fumaça e NO₂</td><td>Satélite Sentinel-5P, do programa Copernicus, pelo <a href="https://registry.opendata.aws/sentinel5p/" target="_blank" rel="noopener noreferrer">acervo público na AWS</a>. Contém dados modificados do Copernicus Sentinel</td><td id="font-s5p"></td></tr>
       <tr><td>Queimadas</td><td><a href="https://terrabrasilis.dpi.inpe.br/queimadas/portal/" target="_blank" rel="noopener noreferrer">Programa Queimadas do INPE</a>, todos os satélites</td><td id="font-inpe"></td></tr>
       <tr><td>MP2,5 de longo prazo</td><td><a href="https://www.satpm.org/v6-gl-03" target="_blank" rel="noopener noreferrer">SatPM V6.GL.03</a>, da Universidade de Washington em St. Louis (CC BY 4.0)</td><td id="font-satpm"></td></tr>
+      <tr><td>Moradores por região</td><td><a href="https://www.ibge.gov.br/estatisticas/sociais/trabalho/22827-censo-demografico-2022.html" target="_blank" rel="noopener noreferrer">Censo 2022 do IBGE</a>, somado por setor</td><td>Muda no próximo Censo</td></tr>
+      <tr id="linha-chao"><td>Calor do chão</td><td>Satélite Aqua, da NASA, <a href="https://lpdaac.usgs.gov/products/myd11a2v061/" target="_blank" rel="noopener noreferrer">produto MYD11A2</a>, com pontos de 1 km</td><td>Uma vez por ano, depois do verão</td></tr>
       </tbody></table></div>
       <p class="obs">Os dados que o painel usa ficam <a href="https://github.com/ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/tree/main/dados" target="_blank" rel="noopener noreferrer">guardados no GitHub</a>, hora a hora, em arquivos que abrem no Excel.</p></div></details>
     <details><summary>Que regra cada parte segue</summary><div class="corpo"><div class="rolagem"><table class="fontes">
       <thead><tr><th>Parte do painel</th><th>Regra</th><th>De quem é</th></tr></thead><tbody>
       <tr><td>Índice e cores</td><td>IQAr, com cinco faixas. O maior poluente define o índice</td><td><a href="https://www.gov.br/mma/pt-br/assuntos/meio-ambiente-urbano-recursos-hidricos-qualidade-ambiental/qualidade-do-ar/indice-de-qualidade-do-ar-iqar/orientacao-tecnica-indice-de-qualidade-do-ar-jan-25.pdf" target="_blank" rel="noopener noreferrer">Ministério do Meio Ambiente</a>, pela Resolução Conama nº 506/2024. A CETESB e o Ministério da Saúde usam as mesmas faixas</td></tr>
       <tr><td>Dado mínimo</td><td>2/3 das horas na média de 24 horas e 3/4 na de 8 horas</td><td><a href="https://www.gov.br/mma/pt-br/centrais-de-conteudo/publicacoes/qualidade-ambiental-e-meio-ambiente-urbano/guia-tecnico-monitoramento-avaliacao-qualidade-do-ar-2026.pdf" target="_blank" rel="noopener noreferrer">Guia técnico do MMA, 2026</a></td></tr>
-      <tr><td>Previsão do ar</td><td>Cada estação corrige o CAMS na mesma hora do dia, com ao menos 3 dos 4 dias anteriores. No ozônio vale a razão, nos demais a diferença. Vale por 48 horas. SO₂ e CO ficam sem previsão</td><td><a href="https://airindex.eea.europa.eu/AQI/index.html" target="_blank" rel="noopener noreferrer">Agência Europeia do Ambiente</a></td></tr>
-      <tr><td>O que fazer</td><td>Orientação por faixa para a população, os grupos sensíveis e a rede</td><td>Ministério da Saúde, <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Nota Técnica nº 103/2026</a></td></tr>
+      <tr><td>Previsão do ar</td><td>Cada estação corrige o CAMS na mesma hora do dia, com ao menos 3 dos 4 dias anteriores. No ozônio vale a razão entre as médias, nos demais a diferença. A das partículas parte da última leitura e volta à regra ao longo de um dia. Vale por 48 horas. SO₂ e CO ficam sem previsão</td><td><a href="https://airindex.eea.europa.eu/AQI/index.html" target="_blank" rel="noopener noreferrer">Agência Europeia do Ambiente</a>, com dois ajustes deste painel, testados com um ano de dados</td></tr>
+      <tr><td>Margem da previsão</td><td>Faixa que cobriu oito de cada dez dias do último ano</td><td>Escolha deste painel, refeita todo mês</td></tr>
+      <tr><td>Melhor horário</td><td>O pior fator decide cada hora, das 6h às 22h. <strong>Cuidado</strong> a partir de sensação de 32 °C, UV 6, chuva de 0,5 mm, rajada de 40 km/h ou ar na faixa Ruim. <strong>Evite</strong> a partir de 38 °C, UV 8, chuva de 10 mm, rajada de 60 km/h, temporal ou ar na faixa Muito ruim. Para grupos sensíveis, exercício, escola e trabalho na rua, a sensação conta desde 28 e 34 °C e o ar pede cuidado desde a faixa Moderada. Fora o trabalho na rua, a faixa Ruim já pede para evitar</td><td>Faixas do UTCI e do índice UV da OMS. A combinação é escolha deste painel</td></tr>
+      <tr><td>O que fazer</td><td>Orientação por faixa e por público. A partir do nível 3 de calor, o conselho do calor vem primeiro</td><td>Ministério da Saúde, <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Nota Técnica nº 103/2026</a>, e Protocolo de Calor</td></tr>
       <tr><td>Calor</td><td>Níveis do Protocolo de Calor para os dias e UTCI por região para agora</td><td><a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/" target="_blank" rel="noopener noreferrer">Painel de Sensação Térmica</a> do CISC</td></tr>
       <tr><td>Índice conferido</td><td>Deixa de fora as leituras que não combinam com o resto da rede. As que só têm dúvida continuam, com aviso. Um sensor parado em zero sai sozinho</td><td>Escolha deste painel</td></tr>
       <tr><td>Regiões sem estação</td><td>Recebem a média das estações. A média com peso pela distância e a corrigida pelo satélite foram testadas e erraram quase o mesmo tanto</td><td>Escolha deste painel, testada com um ano de leituras</td></tr>
       <tr><td>Índice do dia</td><td>O maior índice hora a hora, na estação com o ar pior. Hora já medida vale mais que a prevista</td><td>Escolha deste painel</td></tr>
       <tr><td>Calor e ar juntos</td><td>Calor nível 3 ou mais e ar fora da faixa Boa</td><td>Sugestão deste painel, a equipe define</td></tr>
+      <tr><td>Vento que espalha</td><td>Altura da camada em que o ar se mistura vezes o vento, na média do dia. Abaixo de 720 m²/s espalha pouco e a partir de 1.540 espalha bem</td><td>Ideia da <a href="https://www2.gov.bc.ca/gov/content/environment/air-land-water/air/air-pollution/smoke-burning/ventilation-index" target="_blank" rel="noopener noreferrer">Colúmbia Britânica, Canadá</a>. Os limites são os quintos do último ano daqui</td></tr>
+      <tr><td>Caminho do ar</td><td>Segue para trás, hora a hora por três dias, o vento a 850 hPa em uma grade de 3 graus</td><td>Versão simples do que a <a href="https://www.ready.noaa.gov/HYSPLIT.php" target="_blank" rel="noopener noreferrer">NOAA</a> faz com o HYSPLIT</td></tr>
+      <tr><td>Vento e poluente</td><td>Compara cada dia com a média da própria estação nos 31 dias em volta. Lado do vento com menos de 8 dias fica sem valor</td><td>Escolha deste painel</td></tr>
+      <tr><td>Prioridade das regiões</td><td>Cada medida vira a posição da região entre as 17. Para agir, a média de MP2,5, calor do chão e número de crianças e idosos. Para a próxima estação, a média entre essa nota e a distância da estação mais próxima</td><td>Ideia do <a href="https://oehha.ca.gov/calenviroscreen" target="_blank" rel="noopener noreferrer">CalEnviroScreen</a>, da Califórnia. As medidas e os pesos são escolha deste painel</td></tr>
       <tr><td>Tendência</td><td>Compara o dia com hoje no próprio CAMS. Sobe ou cai quando muda mais de 20%</td><td>Escolha deste painel</td></tr>
       <tr><td>Sinal de fumaça</td><td>Índice de aerossol do Sentinel-5P, média sobre a cidade e o entorno. Abaixo de 1, sem sinal. De 1 a 2, sinal fraco. A partir de 2, sinal claro</td><td>Escolha deste painel, conferida com a fumaça de agosto e setembro de 2024 e com 120 dias de 2026</td></tr>
       <tr><td>Previsão de fumaça</td><td>Partículas em toda a coluna de ar pelo CAMS (profundidade óptica), na média do dia. A partir de 0,5 o painel avisa</td><td>Escolha deste painel. No último ano nenhum dia chegou a 0,5. Na fumaça de agosto e setembro de 2024 foram 28 dias</td></tr>
