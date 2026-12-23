@@ -30,29 +30,27 @@ bom e mostra o horário dele.
 | `tests/` | Testes das contas, rodam antes de cada publicação | |
 | `notebooks/` | O mapa de satélite passo a passo, para Colab ou VS Code | |
 
-## Deixar o painel sempre em dia
+## Atualização de hora em hora
 
-A agenda do próprio GitHub atrasa e pula horários. No Painel de Sensação Térmica ela disparou só 2 a 3
-vezes por dia. A solução é a mesma daquele painel, um disparo externo.
+A agenda do próprio GitHub atrasa e pula horários. Por isso o painel usa o mesmo disparo externo do Painel
+de Sensação Térmica, ligado em 23/12/2026. No cron-job.org, a tarefa *Painel Qualidade do Ar - uma vez por
+hora* chama a atualização no minuto 12 de cada hora, 24 horas por dia. A agenda do GitHub fica como reserva.
 
-1. Abra o [token *fine-grained*](https://github.com/settings/personal-access-tokens) que já dispara o
-   Painel de Sensação Térmica, na conta dona dos repositórios, e inclua este repositório em *Repository
-   access*. A permissão é a mesma, **Actions: Read and write**. Não gere o token de novo, porque isso
-   para o outro painel.
-2. No mesmo agendador (cron-job.org ou o servidor do CISC), copie a tarefa das estações e troque duas
-   coisas. O corpo e os cabeçalhos ficam iguais.
-   - o endereço, para
-     `https://api.github.com/repos/ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/actions/workflows/atualizar_painel.yml/dispatches`
-   - o horário, para **uma vez por hora, no minuto 12**
+Para conferir, abra **Actions**. Deve aparecer uma rodada nova por hora, com o rótulo *Manually run*. Se o
+painel ficar horas sem atualizar, ele mesmo avisa na faixa amarela do topo. Nesse caso, veja no cron-job.org
+o histórico da tarefa:
 
-Para criar a tarefa do zero, o corpo do `POST` é `{"ref":"main"}` e os cabeçalhos são
-`Authorization: Bearer TOKEN`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`
-e `Content-Type: application/json`. No servidor do CISC, o mesmo pode ser feito com o GitHub CLI no cron
-(`12 * * * *`): `gh workflow run atualizar_painel.yml -R ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA`.
+- **401:** o token venceu ou foi trocado. Ele é o mesmo do Painel de Sensação Térmica, então os dois param
+  juntos. Gere o token de novo no [GitHub](https://github.com/settings/personal-access-tokens) e troque o
+  valor no cabeçalho `Authorization` das tarefas dos dois painéis.
+- **403 ou 404:** o token perdeu o acesso a este repositório. Inclua de novo em *Repository access*, com a
+  permissão **Actions: Read and write**.
 
-Para conferir, abra **Actions**. Deve aparecer uma rodada nova por hora, com o rótulo *Manually run*.
-Enquanto o disparo externo não existir, a agenda do GitHub fica como reserva e o painel pode passar
-horas sem atualizar. Nesse caso ele mesmo avisa, na faixa amarela do topo.
+Para criar a tarefa do zero, copie a das estações do Painel de Sensação Térmica e troque o endereço para
+`https://api.github.com/repos/ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/actions/workflows/atualizar_painel.yml/dispatches`
+e o horário para o minuto 12. O corpo e os cabeçalhos são os mesmos. No servidor do CISC, o GitHub CLI no
+cron (`12 * * * *`) faz a mesma coisa:
+`gh workflow run atualizar_painel.yml -R ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA`.
 
 Nunca grave o token no repositório. Para atualizar à mão, abra **Actions**, escolha *Atualizar painel de
 qualidade do ar* e clique em **Run workflow**.

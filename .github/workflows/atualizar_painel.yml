@@ -1,8 +1,8 @@
 # Coleta os dados e publica o painel.
 #
-# A agenda do GitHub (schedule) atrasa e pula horários. No Painel de Sensação Térmica ela disparou só
-# 2 a 3 vezes por dia em dez/2026. Para o painel ficar em dia, use o mesmo disparo externo daquele
-# painel, chamando este arquivo de hora em hora. O passo a passo está no README.
+# O ritmo vem de fora. Desde 23/12/2026 o cron-job.org chama este arquivo no minuto 12 de cada hora, com o
+# mesmo token do Painel de Sensação Térmica. A agenda do GitHub (schedule) atrasa e pula horários, por isso
+# fica só como reserva. Os detalhes estão no README.
 name: Atualizar painel de qualidade do ar
 
 on:
