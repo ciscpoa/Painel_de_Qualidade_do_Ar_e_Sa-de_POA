@@ -59,9 +59,10 @@
     <div class="estacoes painel">
       <div class="lado"><div><h3>Índice de qualidade do ar (IQAr) por estação</h3>
         <p class="ajuda" id="lista-ajuda"></p></div>
-        <div class="seg p" id="seg-modo" role="group" aria-label="Qual índice mostrar"><button type="button" data-modo="conf" aria-pressed="true">Conferido</button><button type="button" data-modo="pub" aria-pressed="false">Publicado</button></div></div>
+        </div>
       <div class="linha regua-topo" aria-hidden="true"><span></span><div class="faixas" id="faixas-topo"></div><b>Poluente</b></div>
       <ul class="lista" id="lista"></ul>
+      <p class="fora-conta" id="fora-conta" hidden></p>
       <p class="fepam" id="fepam" hidden></p>
       <p class="ajuda so-cel">Toque em uma estação para ver cada poluente.</p>
       <div class="detalhe" id="detalhe" aria-live="polite"></div>
@@ -144,8 +145,7 @@
     <div class="cab-secao"><h2 id="t-ano">Último ano</h2>
       <p id="ano-apoio"></p><p class="resumo" id="res-ano"></p><button type="button" class="btn-tabela dobra-btn" aria-expanded="false" aria-controls="ano">Ver o calendário do ano</button></div>
     <div class="ano painel">
-      <div class="graf-ctrl"><label class="vh" for="sel-ano">Estação do calendário</label><select id="sel-ano"></select>
-        <div class="seg" id="seg-ano" role="group" aria-label="Qual índice o calendário mostra"><button type="button" data-ano="conf" aria-pressed="true">Conferido</button><button type="button" data-ano="pub" aria-pressed="false">Publicado</button></div></div>
+      <div class="graf-ctrl"><label class="vh" for="sel-ano">Estação do calendário</label><select id="sel-ano"></select></div>
       <div class="cal" id="cal"></div>
       <div class="leg-cal" id="leg-cal"></div>
       <div class="sobra" id="sobra"></div>
@@ -170,6 +170,7 @@
     <div class="verifs">
       <article class="verif-c" id="verif-so2"><h3>SO₂ das cinco estações compactas</h3>
         <p>Subiu nas cinco na mesma semana, a partir de 17/03/2026, e a estação de referência não acompanhou. Todas as 6.795 horas em faixa Ruim ou pior das compactas, no ano até 22/12/2026, vieram dele.</p>
+        <p>O satélite Sentinel-5P também não viu esse aumento. Entre 15/04 e 20/07/2026 ele mediu 0,2 sobre a cidade e 1,4 sobre as usinas a carvão da África do Sul, em unidades Dobson. Se as compactas estivessem certas, Porto Alegre daria perto de 1 ou mais. Um pico ao lado de uma estação só ainda é possível.</p>
         <p class="ajuda">Índice de SO₂, média por semana</p><div class="graf-area" id="g-so2"></div></article>
       <article class="verif-c" id="verif-mp25"><h3>MP2,5 da Unidade Móvel e das compactas</h3>
         <p>Entre 10 e 24/02/2026 a Unidade Móvel passou de 4 para 17 µg/m³, e as compactas seguiram perto de 6. Em 22/12/2026 a estação da Fepam, no Menino Deus, deu 47 no índice. A Unidade Móvel deu 38 e as compactas, de 13 a 22. Por isso a leitura da Unidade Móvel vale no índice, e as compactas podem estar baixas.</p>
@@ -216,7 +217,7 @@
       <tr><td>Melhor horário</td><td>O pior fator decide cada hora, das 6h às 22h. <strong>Cuidado</strong> a partir de sensação de 32 °C, UV 6, chuva de 0,5 mm, rajada de 40 km/h ou ar na faixa Ruim. <strong>Evite</strong> a partir de 38 °C, UV 8, chuva de 10 mm, rajada de 60 km/h, temporal ou ar na faixa Muito ruim. Para grupos sensíveis, exercício, escola e trabalho na rua, a sensação conta desde 28 e 34 °C e o ar pede cuidado desde a faixa Moderada. Fora o trabalho na rua, a faixa Ruim já pede para evitar</td><td>Faixas do UTCI e do índice UV da OMS. A combinação é escolha deste painel</td></tr>
       <tr><td>O que fazer</td><td>Orientação por faixa e por público. A partir do nível 3 de calor, o conselho do calor vem primeiro</td><td>Ministério da Saúde, <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Nota Técnica nº 103/2026</a>, e Protocolo de Calor</td></tr>
       <tr><td>Calor</td><td>Níveis do Protocolo de Calor para os dias e UTCI por região para agora</td><td><a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/" target="_blank" rel="noopener noreferrer">Painel de Sensação Térmica</a> do CISC</td></tr>
-      <tr><td>Índice conferido</td><td>Deixa de fora as leituras que não combinam com o resto da rede. As que só têm dúvida continuam, com aviso. Um sensor parado em zero sai sozinho</td><td>Escolha deste painel</td></tr>
+      <tr><td>Leituras em verificação</td><td>A leitura que não combina com o resto da rede fica fora da conta, e o painel mostra qual foi e há quantos dias. A que só tem dúvida conta, com aviso. Um sensor parado em zero por 24 horas sai e volta sozinho</td><td>Escolha deste painel</td></tr>
       <tr><td>Regiões sem estação</td><td>Recebem a média das estações. A média com peso pela distância e a corrigida pelo satélite foram testadas e erraram quase o mesmo tanto</td><td>Escolha deste painel, testada com um ano de leituras</td></tr>
       <tr><td>Índice do dia</td><td>O maior índice hora a hora, na estação com o ar pior. Hora já medida vale mais que a prevista</td><td>Escolha deste painel</td></tr>
       <tr><td>Calor e ar juntos</td><td>Calor nível 3 ou mais e ar fora da faixa Boa</td><td>Sugestão deste painel, a equipe define</td></tr>

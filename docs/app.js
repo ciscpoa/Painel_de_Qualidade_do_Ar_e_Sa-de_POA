@@ -89,12 +89,12 @@ addEventListener("scroll", escondeDica, { passive: true });
 let AR = null, MAPA = null, ANO = null, SAT = null, DIARIO = null, VALID = null, REG = null, AM = null;
 let EST = [], HIST = null, POS = new Map(), HISTFIM = "", AGORA = "", ULTIMA = null;
 let calor = { dias: [] }, calorReg = { quando: null, r: {} }, brutoAr = null, previsao = null;
-let modo = "conf", selecionada = null, noMapa = "ar", regiao = null, noSat = "mp25", poluente = "o3", estGraf = null, emTabela = false;
+let selecionada = null, noMapa = "ar", regiao = null, noSat = "mp25", poluente = "o3", estGraf = null, emTabela = false;
 
 const HORAS_VELHA = 4, BASE = ["mp25", "mp10", "o3"];
-/* A leitura está fora do índice conferido nesta hora? Sem hora, vale agora. */
+/* A leitura está fora da conta nesta hora? Sem hora, vale agora. */
 const emVerif = (id, p, hora) => AR.verificacao.some(v => v.fora !== false && v.pol === p && v.est.includes(id) && (!hora || v.desde <= hora));
-/* A leitura continua no índice, mas está em dúvida. */
+/* A leitura conta, mas está em dúvida. */
 const emDuvida = (id, p) => AR.verificacao.find(v => v.fora === false && v.pol === p && v.est.includes(id)) || null;
 function recebeAr(j) {
   if (!j || !Array.isArray(j.estacoes) || !j.historico || !Array.isArray(j.verificacao)) throw new Error("ar.json fora do formato");
@@ -108,10 +108,15 @@ function recebeAr(j) {
   });
   ULTIMA = EST.filter(e => e.nova).map(e => e.hora).sort().pop() || EST.map(e => e.hora).filter(Boolean).sort().pop() || null;
 }
-const vivas = () => EST.filter(e => e.viva), indice = e => modo === "conf" ? e.conf : e.pub, define = e => modo === "conf" ? e.qConf : e.qPub;
+const vivas = () => EST.filter(e => e.viva);
 const porConf = () => vivas().sort((a, b) => b.conf - a.conf), estDe = id => EST.find(e => e.id === id), em = e => `${e.prep} ${e.nome}`, de = e => `${e.prep === "no" ? "do" : "da"} ${e.nome}`;
-/* O índice publicado só aparece ao lado quando é maior que o conferido. */
+/* "conf" é o índice que o painel mostra, sem as leituras em verificação. "pub" é o da rede, com todas. */
 const difere = e => e.pub != null && e.conf != null && e.pub > e.conf;
+/* A leitura que ficou fora da conta mudaria a faixa da estação? Só nesse caso ela aparece na linha, com o valor. */
+const retida = e => difere(e) && categoria(e.pub).n > categoria(e.conf).n;
+/* Partículas e ozônio definem a faixa quase sempre. Se faltar um deles nesta hora, o número é parcial. */
+const faltando = e => [["mp25", "mp10"], ["o3"]].filter(g => !g.some(p => e.pol[p] != null && !emVerif(e.id, p))).map(g => POL[g[0]].nome);
+const diasEmVerif = v => Math.round(horasEntre(v.desde.slice(0, 10) + "T00:00", hojeISO() + "T00:00") / 24);
 const estimado = () => { const v = vivas(); return v.length >= 3 ? Math.round(media(v.map(e => e.conf))) : null; };
 const estDaRegiao = n => porConf().find(e => e.n === n) || null, distDe = n => AR.distancias[n];
 const todas6 = () => vivas().length === EST.length ? `das ${ext(EST.length)} estações` : `das ${ext(vivas().length)} estações com leitura`;
@@ -132,10 +137,10 @@ function montaManchete() {
       : boas ? `Ar bom em ${ext(boas)} ${todas6()}` : `Nenhuma ${todas6()} está na faixa Boa`;
     /* A partir do nível 3 o calor entra no título, porque aí ele pesa tanto quanto o ar. */
     if (forte) titulo.textContent += `, com calor nível ${qh.nivel} hoje`;
-    partes.push("O maior índice conferido é ", el("strong", {}, String(top.conf)), `, ${em(top)}, na faixa ${pior.nome}, por ${POL[top.qConf].nome}.`);
+    partes.push("O maior índice é ", el("strong", {}, String(top.conf)), `, ${em(top)}, na faixa ${pior.nome}, por ${POL[top.qConf].nome}.`);
     const dif = l.filter(e => difere(e) && categoria(e.pub).n !== categoria(e.conf).n).sort((a, b) => b.pub - a.pub), ps = [...new Set(dif.map(e => POL[e.qPub].nome))];
-    if (dif.length) partes.push(dif.length === 1 ? ` A SMAMUS publica ${dif[0].pub} ${em(dif[0])}, faixa ${categoria(dif[0].pub).nome}, por um ${ps[0]} que está em verificação. `
-      : ` A SMAMUS publica ${junta(dif.map(e => `${e.pub} (${categoria(e.pub).nome}) ${em(e)}`))}. A diferença vem ${junta(ps.map(p => "do " + p))}, que ${ps.length === 1 ? "está" : "estão"} em verificação. `, el("a", { href: "#confianca" }, "Veja por quê"), ".");
+    if (dif.length) partes.push(dif.length === 1 ? ` Ficou fora da conta um ${ps[0]} de ${dif[0].pub} ${em(dif[0])}, que está em verificação. `
+      : ` Ficou fora da conta o ${junta(ps)} ${junta(dif.map(e => `${de(e)} (${e.pub})`))}, que está em verificação. `, el("a", { href: "#confianca" }, "Veja por quê"), ".");
   }
   const am = previsao && previsao.dias[1].pior, faixaAm = am && categoria(am.iqar), qual = d => d === hojeISO() ? "hoje" : d === somaDias(hojeISO(), 1) ? "amanhã" : `em ${ddmm(d)}`;
   if (am && faixaAm.n > 1) partes.push(" Para amanhã, a previsão é de faixa ", el("strong", {}, faixaAm.nome), `, com índice até ${am.iqar} ${em(am.est)}.`);
@@ -163,30 +168,31 @@ function escolhe(id) {
 const fepamNova = () => { const l = AR.fepam || [], b = l[l.length - 1]; return b && horasEntre(b.d + "T00:00", hojeISO() + "T00:00") <= 72 ? b : null; };
 const acende = (id, liga) => document.querySelector(`.marc[data-est="${id}"]`)?.classList.toggle("aceso", liga);
 function montaLista() {
-  const com = EST.filter(e => e.nova && indice(e) != null).sort((a, b) => indice(b) - indice(a)), sem = EST.filter(e => !com.includes(e)), max = com.length ? indice(com[0]) : 0, n = max <= 110 ? 3 : max <= 185 ? 4 : 5;
-  $$("#seg-modo button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.modo === modo)));
-  $("#lista-ajuda").textContent = modo === "conf" ? "Sem as leituras em verificação. Quanto maior o número, pior o ar." : "Como a SMAMUS publica. Quanto maior o número, pior o ar.";
+  const com = porConf(), sem = EST.filter(e => !e.viva), max = com.length ? com[0].conf : 0, n = max <= 110 ? 3 : max <= 185 ? 4 : 5;
+  $("#lista-ajuda").textContent = "Quanto maior o número, pior o ar.";
   $("#faixas-topo").replaceChildren(...CAT.slice(0, n).map(c => el("span", {}, el("b", {}, c.nome), `até ${c.ate}`)));
   $("#lista").replaceChildren(...com.map(e => {
-    const i = indice(e), c = categoria(i), x = posicao(i, n), outro = modo === "conf" && difere(e);
+    const i = e.conf, c = categoria(i), x = posicao(i, n), fora = retida(e), qual = fora && POL[e.qPub].nome, falta = faltando(e);
     return el("li", {}, el("button", { class: "est linha", type: "button", "data-est": e.id, "aria-pressed": String(e.id === selecionada), onclick: () => escolhe(e.id), onpointerenter: () => acende(e.id, true), onpointerleave: () => acende(e.id, false) },
-      el("span", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro, outro && [", ", el("em", {}, `publicado ${e.pub}`)], e.hora !== ULTIMA && `, ${as(e.hora)}`)),
-      el("span", { class: "trilho" }, CAT.slice(0, n).map(k => el("i", { class: "f" + k.n })), el("span", { class: "ponto f" + c.n, style: `left:${x}%` }), el("span", { class: "num" + (x > 88 ? " esq" : ""), style: `left:${x}%` }, String(i)), el("span", { class: "vh" }, `, faixa ${c.nome}, definido pelo `)),
-      el("span", { class: "quem" }, define(e) ? POL[define(e)].nome : "")));
-  }), ...sem.map(e => el("li", { class: "fora" }, el("div", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro)), el("span", {}, !e.hora ? "sem leitura nos últimos 7 dias" : !e.nova ? `sem leitura desde ${horaMin(e.hora)} de ${ddmm(e.hora)}` : "sem leitura conferida agora"))));
+      el("span", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro, e.hora !== ULTIMA && `, ${as(e.hora)}`), fora && el("small", { class: "retida" }, `${qual} marcou ${e.pub}, em verificação`), falta.length > 0 && el("small", { class: "retida" }, `faltou o ${junta(falta)} nesta hora`)),
+      el("span", { class: "trilho" }, CAT.slice(0, n).map(k => el("i", { class: "f" + k.n })), el("span", { class: "ponto f" + c.n + (falta.length ? " parcial" : ""), style: `left:${x}%` }), el("span", { class: "num" + (x > 88 ? " esq" : ""), style: `left:${x}%` }, String(i)), el("span", { class: "vh" }, `, faixa ${c.nome}, definido pelo `)),
+      el("span", { class: "quem" }, POL[e.qConf].nome)));
+  }), ...sem.map(e => el("li", { class: "fora" }, el("div", { class: "nome" }, el("b", {}, e.nome), el("small", {}, e.bairro)), el("span", {}, !e.hora ? "sem leitura nos últimos 7 dias" : !e.nova ? `sem leitura desde ${horaMin(e.hora)} de ${ddmm(e.hora)}` : BASE.some(p => e.pol[p] != null) ? "sem índice confiável, as leituras estão em verificação" : "sem partículas nem ozônio agora"))));
+  const vs = AR.verificacao.filter(v => v.fora !== false); $("#fora-conta").hidden = !vs.length;
+  if (vs.length) $("#fora-conta").replaceChildren(el("strong", {}, "Fora da conta, em verificação: "), junta(vs.map(v => `${POL[v.pol].nome} ${v.est.length === 1 ? de(estDe(v.est[0])) : v.est.length === EST.length - 1 ? `das ${ext(v.est.length)} estações compactas` : `de ${ext(v.est.length)} estações`} (há ${dias_(diasEmVerif(v))})`)), ". ", el("a", { href: "#confianca" }, "Veja por quê"), ".");
   const b = fepamNova(); $("#fepam").hidden = !b;
   if (b) $("#fepam").replaceChildren(el("span", { class: "chip f" + categoria(b.i).n }, `${categoria(b.i).nome}, ${b.i}`), el("span", {}, el("strong", {}, "Fepam, Menino Deus"), `, por ${POL[b.p].nome}, no boletim ${quandoDia(b.d) === "ontem" ? "de ontem" : `de ${ddmm(b.d)}`}. É outra rede, com um número por dia. `, el("a", { href: "#fepam-dias" }, "Compare com as nossas"), "."));
 }
 function montaDetalhe() {
   const e = estDe(selecionada), cx = $("#detalhe"); if (!e || !Object.keys(e.pol).length) { cx.replaceChildren(); return; }
-  const i = indice(e), max = Math.max(...Object.values(e.pol)), n = max <= 72 ? 2 : max <= 110 ? 3 : max <= 185 ? 4 : 5, ver = ORDEM.filter(p => e.pol[p] != null && emVerif(e.id, p));
+  const i = e.conf, max = Math.max(...Object.values(e.pol)), n = max <= 72 ? 2 : max <= 110 ? 3 : max <= 185 ? 4 : 5, ver = ORDEM.filter(p => e.pol[p] != null && emVerif(e.id, p));
   cx.replaceChildren(
     el("div", { class: "topo" }, el("h3", {}, `Poluentes ${em(e)}`), i != null && el("span", { class: "chip f" + categoria(i).n }, `${categoria(i).nome}, ${i}`)),
     el("p", { class: "meta" }, `${e.bairro}, região ${e.regiao || "fora do mapa"}. Estação ${e.tipo}.` + (e.nova ? "" : ` Leitura antiga, ${das(e.hora)} de ${ddmm(e.hora)}.`)),
     el("ul", { class: "barras" }, ORDEM.map(p => { const v = e.pol[p]; return el("li", { class: v == null ? "falta" : ver.includes(p) ? "verif" : p === e.qConf ? "maior" : "" },
       el("span", { class: "rot" }, POL[p].nome), el("span", { class: "tr", style: `--ref:${100 / n}%` }, el("i", { style: `width:${v == null ? 0 : posicao(v, n)}%` })),
       el("span", { class: "val" }, v == null ? "" : String(v)), el("span", { class: "expl" }, v == null ? "sem leitura" : ver.includes(p) ? el("span", { class: "tarja" }, "em verificação") : emDuvida(e.id, p) ? el("span", { class: "tarja" }, emDuvida(e.id, p).rotulo) : POL[p].desc)); })),
-    el("p", { class: "nota" }, "A linha tracejada marca 40, o fim da faixa Boa. O maior valor define o índice" + (ver.length ? `, sem contar ${junta(ver.map(p => POL[p].nome))} no conferido. ` : ". "), ver.length > 0 && el("a", { href: "#confianca" }, "Veja por quê"), ver.length > 0 && "."));
+    el("p", { class: "nota" }, "A linha tracejada marca 40, o fim da faixa Boa. O maior valor define o índice" + (ver.length ? `, sem contar ${junta(ver.map(p => POL[p].nome))}. ` : ". "), ver.length > 0 && el("a", { href: "#confianca" }, "Veja por quê"), ver.length > 0 && "."));
 }
 
 const FAIXA_CALOR = { 1: "sem estresse térmico", 2: "estresse moderado", 3: "estresse forte", 4: "estresse muito forte", 5: "estresse extremo" };
@@ -210,15 +216,15 @@ function montaMapa() {
   });
   const sel = s.querySelector(".sel"); if (sel) s.append(sel);
   const nos = ar ? EST.flatMap(e => {
-    const c = e.viva ? categoria(e.conf) : null, b = el("button", { class: "marc" + (c ? " f" + c.n : " vazio"), type: "button", "data-est": e.id, "aria-pressed": String(e.id === selecionada), "aria-label": c ? `${e.nome}, índice conferido ${e.conf}, faixa ${c.nome}` : `${e.nome}, sem leitura recente`, style: `left:${e.x}%;top:${e.y}%` }, c ? String(e.conf) : "?");
-    const abre = () => { const r = b.getBoundingClientRect(); mostraDica(r.left + r.width / 2, r.top + r.height / 2, el("div", { class: "t" }, e.nome), c ? el("div", {}, el("strong", {}, `${e.conf}, ${c.nome}`)) : el("div", {}, "Sem leitura recente"), c && el("div", {}, `${POL[e.qConf].nome} define o índice.`), c && difere(e) && el("div", {}, `Publicado ${e.pub}, por ${POL[e.qPub].nome} em verificação.`)); };
+    const c = e.viva ? categoria(e.conf) : null, b = el("button", { class: "marc" + (c ? " f" + c.n : " vazio"), type: "button", "data-est": e.id, "aria-pressed": String(e.id === selecionada), "aria-label": c ? `${e.nome}, índice ${e.conf}, faixa ${c.nome}` : `${e.nome}, sem leitura recente`, style: `left:${e.x}%;top:${e.y}%` }, c ? String(e.conf) : "?");
+    const abre = () => { const r = b.getBoundingClientRect(); mostraDica(r.left + r.width / 2, r.top + r.height / 2, el("div", { class: "t" }, e.nome), c ? el("div", {}, el("strong", {}, `${e.conf}, ${c.nome}`)) : el("div", {}, "Sem leitura recente"), c && el("div", {}, `${POL[e.qConf].nome} define o índice.`), c && difere(e) && el("div", {}, `${POL[e.qPub].nome} marcou ${e.pub}, em verificação.`)); };
     b.addEventListener("click", () => { escolhe(e.id); if (e.n) escolheRegiao(e.n); });
     b.addEventListener("pointerenter", abre); b.addEventListener("pointerleave", escondeDica); b.addEventListener("focus", abre); b.addEventListener("blur", escondeDica);
     return [b, el("span", { class: "marc-nome " + e.lado, style: `left:${e.x}%;top:${e.y}%`, "aria-hidden": "true" }, e.nome)];
   }) : m.regioes.filter(calorDe).map(r => el("span", { class: "rot-cal", "aria-hidden": "true", style: `left:${r.px}%;top:${r.py}%` }, nf(calorDe(r).u, 0) + "°"));
   $("#mapa").replaceChildren(s, el("span", { class: "rio", "aria-hidden": "true" }, "Guaíba"), ...nos);
   $("#mapa-titulo").textContent = ar ? "Ar por região" : "Calor por região";
-  $("#mapa-ajuda").textContent = ar ? (ULTIMA ? `Índice conferido, ${as(ULTIMA)} de ${ddmm(ULTIMA)}` : "") : calorReg.quando ? `Sensação térmica (UTCI), ${as(calorReg.quando)} de ${ddmm(calorReg.quando)}` : "Sem dado de calor agora";
+  $("#mapa-ajuda").textContent = ar ? (ULTIMA ? `Índice ${as(ULTIMA)} de ${ddmm(ULTIMA)}` : "") : calorReg.quando ? `Sensação térmica (UTCI), ${as(calorReg.quando)} de ${ddmm(calorReg.quando)}` : "Sem dado de calor agora";
   const amostra = () => { const a = sv("svg", { viewBox: "0 0 22 15", "aria-hidden": "true" }); const d = sv("defs"); d.append(risco("risco2")); a.append(d, sv("rect", { width: 22, height: 15, fill: "url(#risco2)" })); return a; };
   const niveis = [...new Set(m.regioes.map(r => calorDe(r)?.c).filter(Boolean))].sort(), v = porConf();
   $("#mapa-leg").replaceChildren(...(ar ? [v.length > 0 && el("span", {}, el("i", { class: "q f" + categoria(v[v.length - 1].conf).n }), "Medido por uma estação"), fE > 0 && el("span", {}, amostra(), `Sem estação, estimado em ${est} pela média das outras`)].filter(Boolean)
@@ -279,7 +285,7 @@ const lembra = () => { try { localStorage.setItem(GUARDA, JSON.stringify({ perfi
 const janelaDe = q => (q.janela || "").replace(/\b0(?=\dh)/g, "");
 const calorDoDia = d => calor.dias.find(q => q.data === d) || null, calorHoje = () => calorDoDia(hojeISO());
 
-/* Índice conferido em uma hora. Vale o medido e, daqui para a frente, o previsto para a estação. */
+/* Índice em uma hora, sem as leituras em verificação. Vale o medido e, daqui para a frente, o previsto para a estação. */
 function arNaEstacao(e, t) {
   if (BASE.some(p => medido(e.id, p, t) != null)) return maior(ORDEM.map(p => medido(e.id, p, t)));
   const i = previsao && previsao.ajustou && t >= AGORA ? previsao.iM.get(t) : null; if (i == null) return null;
@@ -825,18 +831,17 @@ function montaSatelite() {
 
 /* ---------- 5. O último ano ---------- */
 const diaAno = d => somaDias(ANO.d0, d), idsAno = () => EST.map(e => e.id).filter(id => ANO.conf[id]);
-let anoEst = "pior", anoTipo = "conf", anoDia = null;
-const doAno = (tipo, d) => anoEst === "pior" ? idsAno().reduce((a, id) => { const v = ANO[tipo][id][d]; return v != null && (a == null || v > a.v) ? { v, e: estDe(id) } : a; }, null) : ANO[tipo][anoEst][d] == null ? null : { v: ANO[tipo][anoEst][d], e: estDe(anoEst) };
-function contaAno(tipo) { const c = [0, 0, 0, 0, 0, 0]; for (let d = 0; d < ANO.n; d++) { const q = doAno(tipo, d); c[q ? categoria(q.v).n : 0]++; } return c; }
+let anoEst = "pior", anoDia = null;
+const doAno = (d, tipo = "conf") => anoEst === "pior" ? idsAno().reduce((a, id) => { const v = ANO[tipo][id][d]; return v != null && (a == null || v > a.v) ? { v, e: estDe(id) } : a; }, null) : ANO[tipo][anoEst][d] == null ? null : { v: ANO[tipo][anoEst][d], e: estDe(anoEst) };
+function contaAno(tipo) { const c = [0, 0, 0, 0, 0, 0]; for (let d = 0; d < ANO.n; d++) { const q = doAno(d, tipo); c[q ? categoria(q.v).n : 0]++; } return c; }
 /* "26 a 28/06", ou "28/02 a 01/03" quando muda o mês */
 const periodo = (a, b) => a === b ? ddmm(diaAno(a)) : diaAno(a).slice(5, 7) === diaAno(b).slice(5, 7) ? `${+diaAno(a).slice(8)} ${b - a === 1 ? "e" : "a"} ${ddmm(diaAno(b))}` : `${ddmm(diaAno(a))} a ${ddmm(diaAno(b))}`;
 function montaAno() {
   const sec = $("#ano"); sec.hidden = !ANO; if (!ANO) return;
-  const pub = anoTipo === "pub", c = contaAno(anoTipo), ruins = c[3] + c[4] + c[5], onde = anoEst === "pior" ? "No último ano" : `No último ano ${em(estDe(anoEst))}`;
-  $$("#seg-ano button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ano === anoTipo)));
-  $("#t-ano").textContent = `${onde}, ${ruins ? `${dias_(ruins)} com ar Ruim ou pior` : "nenhum dia com ar Ruim"}${pub ? " no índice publicado" : ""}`;
-  $("#ano-apoio").textContent = `Cada quadrado é um dia, de ${ddmma(ANO.d0)} a ${ddmma(diaAno(ANO.n - 1))}. O índice é o maior do dia, ${pub ? "como a SMAMUS publicou, com as leituras que estão em verificação" : "sem as leituras que estão em verificação"}.`;
-  desenhaCal("#cal", anoTipo, pub ? "Índice publicado pela SMAMUS" : "Índice conferido", [el("b", {}, dias_(ruins)), ` ${anoEst === "pior" ? "com alguma estação em" : "em"} Ruim ou pior e `, el("b", {}, dias_(c[2])), " em Moderada", c[0] ? `. ${maius(dias_(c[0]))} sem dado` : ""]);
+  const c = contaAno(), ruins = c[3] + c[4] + c[5], onde = anoEst === "pior" ? "No último ano" : `No último ano ${em(estDe(anoEst))}`;
+  $("#t-ano").textContent = `${onde}, ${ruins ? `${dias_(ruins)} com ar Ruim ou pior` : "nenhum dia com ar Ruim"}`;
+  $("#ano-apoio").textContent = `Cada quadrado é um dia, de ${ddmma(ANO.d0)} a ${ddmma(diaAno(ANO.n - 1))}. O índice é o maior do dia, sem as leituras em verificação.`;
+  desenhaCal("#cal", "O maior índice de cada dia", [el("b", {}, dias_(ruins)), ` ${anoEst === "pior" ? "com alguma estação em" : "em"} Ruim ou pior e `, el("b", {}, dias_(c[2])), " em Moderada", c[0] ? `. ${maius(dias_(c[0]))} sem dado` : ""]);
   $("#leg-cal").replaceChildren(...[...CAT.map(c => ["cd" + c.n, c.nome]), ["cd0", "Sem dado"]].map(([k, t]) => { const s = sv("svg", { viewBox: "0 0 18 13", "aria-hidden": "true" }); s.append(sv("rect", { x: 1, y: 1, width: 16, height: 11, rx: 2, class: k })); return el("span", {}, s, t); }));
   montaEpisodios();
 }
@@ -850,7 +855,6 @@ function montaEpisodios() {
   }
   const porEst = ids.map(id => [id, picos.filter(q => q.id === id)]).filter(q => q[1].length);
   $("#sobra").replaceChildren(
-    ...(anoTipo === "pub" ? [el("p", { class: "ajuda" }, "Os episódios e os picos abaixo são contados pelo índice conferido.")] : []),
     el("div", {}, el("h3", {}, "Episódios que atingiram a cidade"), el("p", {}, ep.length ? `Em ${ep.length === 1 ? "uma ocasião" : `${ext(ep.length)} ocasiões`}, ao menos metade das estações saiu da faixa Boa no mesmo dia, em ${junta(ep.map(q => periodo(...q)))}. O maior índice foi ${topo.v}, em ${ddmm(diaAno(topo.d))}, ${em(estDe(topo.id))}.` : "Nenhum dia do último ano teve metade das estações fora da faixa Boa.")),
     picos.length > 0 && el("div", {}, el("h3", {}, "Picos de uma estação só"), el("p", {}, `${maius(dias_(picos.length))} em Ruim ou pior ${picos.length === 1 ? "veio" : "vieram"} de uma estação, com as outras na faixa Boa. ${porEst.map(([id, l]) => `${maius(em(estDe(id)))}, em ${junta(l.map(q => ddmm(diaAno(q.d))))}`).join(". ")}. Pode ser algo local ou do sensor.`)));
 }
@@ -868,23 +872,22 @@ function montaVentos() {
   $("#rosas").replaceChildren(...ps.map(p => { const a = V.rel[p].map((v, k) => ({ v, k })).filter(q => q.v != null && q.v >= 15).sort((x, y) => y.v - x.v).slice(0, 2); return el("figure", {}, el("h4", {}, POL[p].nome), rosa(p, V.rel[p], V.dias), el("figcaption", {}, a.length ? `Sobe com vento ${junta(a.map(q => `${LADOS[q.k]} (${comSinal(q.v)})`))}` : "Nenhum lado se destaca")); }));
   $("#tab-ventos").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, el("th", {}, "Vento de"), el("th", { class: "n" }, "Dias"), ps.map(p => el("th", { class: "n" }, POL[p].nome)))), el("tbody", {}, LADOS.map((l, k) => el("tr", {}, el("td", {}, maius(l)), el("td", { class: "n" }, String(V.dias[k])), ps.map(p => el("td", { class: "n" }, V.rel[p][k] == null ? "poucos dias" : comSinal(V.rel[p][k]))))))));
 }
-const NOME_TIPO = { conf: "Conferido", pub: "Publicado" };
-function desenhaCal(alvo, tipo, titulo, resumo) {
+function desenhaCal(alvo, titulo, resumo) {
   const cx = $(alvo), W = Math.max(280, cx.clientWidth || cx.parentElement.clientWidth), m = { l: W < 620 ? 0 : 34, t: 20 }, nc = Math.ceil(ANO.n / 7), cw = (W - m.l) / nc, ch = W < 620 ? 13 : 17, H = m.t + ch * 7 + 1, vao = cw < 9 ? .8 : 2, sem0 = new Date(ANO.d0 + "T12:00:00Z").getUTCDay();
   const s = sv("svg", { viewBox: `0 0 ${W} ${H}`, height: H, tabindex: 0, role: "img", "aria-label": `${titulo}. Um quadrado por dia. Use as setas para percorrer os dias.` });
   if (m.l) [0, 2, 4, 6].forEach(i => s.append(sv("text", { x: 0, y: m.t + ch * i + ch / 2 + 4.5 }, SEM[(sem0 + i) % 7].slice(0, 3).toLowerCase())));
   let ult = -1; for (let d = 0; d < ANO.n; d++) {
-    const iso = diaAno(d), q = doAno(tipo, d), x = m.l + Math.floor(d / 7) * cw, y = m.t + (d % 7) * ch, mes = +iso.slice(5, 7) - 1;
+    const iso = diaAno(d), q = doAno(d), x = m.l + Math.floor(d / 7) * cw, y = m.t + (d % 7) * ch, mes = +iso.slice(5, 7) - 1;
     if (mes !== ult && +iso.slice(8) <= 7 && x < W - 26) { s.append(sv("text", { x, y: 12 }, MES[mes])); ult = mes; }
     s.append(sv("rect", { x: x + (q ? 0 : .5), y: y + (q ? 0 : .5), width: Math.max(1, cw - vao - (q ? 0 : 1)), height: ch - vao - (q ? 0 : 1), rx: Math.min(2, cw / 5), class: "cd" + (q ? categoria(q.v).n : 0) }));
   }
   const alvoR = sv("rect", { class: "alvo", width: cw - vao, height: ch - vao, rx: 2, visibility: "hidden" }); s.append(alvoR);
   const vai = (d, cxp, cyp) => {
     anoDia = d = Math.max(0, Math.min(ANO.n - 1, d)); const x = m.l + Math.floor(d / 7) * cw, y = m.t + (d % 7) * ch; alvoR.setAttribute("x", x); alvoR.setAttribute("y", y); alvoR.setAttribute("visibility", "visible");
-    const r = s.getBoundingClientRect(), iso = diaAno(d), ln = (t, nome) => { const q = doAno(t, d); return el("div", {}, `${nome} `, el("strong", {}, q ? `${q.v}, ${categoria(q.v).nome}` : "sem dado"), q && anoEst === "pior" ? `, ${em(q.e)}` : ""); };
-    /* O outro índice só aparece no dia em que os dois não são iguais. */
-    const outro = tipo === "conf" ? "pub" : "conf", v = k => (doAno(k, d) || {}).v, igual = v(tipo) === v(outro);
-    mostraDica(cxp ?? r.left + x * r.width / W, cyp ?? r.top + y, el("div", { class: "t" }, `${semana(iso)}, ${ddmma(iso)}`), ln(tipo, igual ? "Índice" : NOME_TIPO[tipo]), !igual && ln(outro, NOME_TIPO[outro]));
+    const r = s.getBoundingClientRect(), iso = diaAno(d), q = doAno(d), p = doAno(d, "pub"), onde = z => anoEst === "pior" ? `, ${em(z.e)}` : "";
+    /* A leitura que ficou fora da conta só aparece no dia em que ela mudaria a faixa. */
+    mostraDica(cxp ?? r.left + x * r.width / W, cyp ?? r.top + y, el("div", { class: "t" }, `${semana(iso)}, ${ddmma(iso)}`), el("div", {}, "Índice ", el("strong", {}, q ? `${q.v}, ${categoria(q.v).nome}` : "sem dado"), q ? onde(q) : ""),
+      p && (!q || categoria(p.v).n > categoria(q.v).n) && el("div", {}, `Ficou fora da conta uma leitura de ${p.v}${onde(p)}, em verificação.`));
   };
   const sai = () => { alvoR.setAttribute("visibility", "hidden"); escondeDica(); };
   const move = ev => { const r = s.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width - m.l, py = (ev.clientY - r.top) * H / r.height - m.t, d = Math.floor(px / cw) * 7 + Math.floor(py / ch); if (px < 0 || py < 0 || py >= ch * 7 || d >= ANO.n) sai(); else vai(d, ev.clientX, ev.clientY); };
@@ -945,10 +948,11 @@ function montaFepam() {
 }
 function montaConfianca() {
   const V = VALID || {}, T = V.regioes, itens = AR.verificacao, nomes = l => l.length === EST.filter(e => e.tipo === "compacta").length && l.every(id => estDe(id) && estDe(id).tipo === "compacta") ? `As ${ext(l.length)} estações compactas` : junta(l.map(id => (estDe(id) || { nome: id }).nome));
-  $("#conf-apoio").textContent = itens.length ? "Algumas leituras não combinam com o resto da rede e precisam ser verificadas com a SMAMUS. Umas ficam fora do índice conferido até lá, outras continuam nele com aviso." : "Nenhuma leitura está em verificação agora.";
+  const conta = t => { let n = 0; if (ANO) for (let d = 0; d < ANO.n; d++) { const v = maior(idsAno().map(id => ANO[t][id][d])); if (v != null && v > 80) n++; } return n; }, rp = conta("pub"), rc = conta("conf");
+  $("#conf-apoio").textContent = itens.length ? "Algumas leituras não combinam com o resto da rede e precisam ser verificadas com a SMAMUS. Umas ficam fora da conta até lá, outras contam com aviso." + (rp > rc ? ` No último ano, com todas as leituras, seriam ${dias_(rp)} com ar Ruim ou pior. Sem as que estão em verificação, ${rc ? dias_(rc) : "nenhum"}. A página da SMAMUS mostra todas, por isso o número de lá pode ser outro.` : "") : "Nenhuma leitura está em verificação agora.";
   $("#verif-tab").hidden = !itens.length;
-  if (itens.length) $("#verif-tab").replaceChildren(el("table", { class: "fontes" }, el("thead", {}, el("tr", {}, ["Leitura", "Onde", "Desde", "No índice conferido", "Por quê"].map(t => el("th", {}, t)))),
-    el("tbody", {}, itens.map(v => el("tr", {}, el("td", {}, el("strong", {}, POL[v.pol].nome)), el("td", {}, nomes(v.est)), el("td", {}, ddmma(v.desde)), el("td", {}, v.fora === false ? `Continua, ${v.rotulo}` : "Fica fora"), el("td", {}, v.motivo))))));
+  if (itens.length) $("#verif-tab").replaceChildren(el("table", { class: "fontes" }, el("thead", {}, el("tr", {}, ["Leitura", "Onde", "Desde", "O que o painel faz", "Por quê"].map(t => el("th", {}, t)))),
+    el("tbody", {}, itens.map(v => el("tr", {}, el("td", {}, el("strong", {}, POL[v.pol].nome)), el("td", {}, nomes(v.est)), el("td", {}, ddmma(v.desde), " ", el("small", {}, `há ${dias_(diasEmVerif(v))}`)), el("td", {}, v.fora === false ? `Entra na conta, com o aviso “${v.rotulo}”` : "Fica fora da conta"), el("td", {}, v.motivo))))));
   montaAnalise();
   $("#estim-1").textContent = T ? `Testamos escondendo uma estação por vez, hora a hora, de ${ddmma(T.de)} a ${ddmma(T.ate)}. A média das outras errou ${nf(T.erro, T.erro % 1 ? 1 : 0)} pontos do índice, em média, e acertou a faixa em ${nf(T.mesma)}% das horas.` : "";
   $("#estim-2").textContent = T ? `O ponto fraco são os episódios de um lugar só. Quando a estação escondida saiu da faixa Boa, a média das outras percebeu em ${nf(T.pega)}% das horas.` : "";
@@ -1099,8 +1103,6 @@ $("#btn-imagem").addEventListener("click", ev => comAviso(ev.currentTarget, "Mon
 $("#btn-texto").addEventListener("click", ev => comAviso(ev.currentTarget, "Copiando", "Texto copiado", copiaTexto));
 $("#sel-perfil").addEventListener("change", ev => { perfil = ev.target.value; mudaEscolha(); });
 $("#sel-ano").addEventListener("change", ev => { anoEst = ev.target.value; montaAno(); });
-$$("#seg-ano button").forEach(b => b.addEventListener("click", () => { anoTipo = b.dataset.ano; montaAno(); }));
-$$("#seg-modo button").forEach(b => b.addEventListener("click", () => { modo = b.dataset.modo; montaLista(); montaDetalhe(); }));
 $$("#seg-mapa button").forEach(b => b.addEventListener("click", () => { noMapa = b.dataset.mapa; montaMapa(); }));
 $$("#seg-sat button").forEach(b => b.addEventListener("click", () => { noSat = b.dataset.sat; montaSatMapa(); }));
 $("#sel-est").addEventListener("change", ev => { estGraf = ev.target.value; montaGrafico(); });

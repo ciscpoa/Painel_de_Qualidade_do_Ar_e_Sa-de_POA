@@ -6,8 +6,8 @@ cada estação, o que fazer hoje por região e por público, o melhor horário p
 
 **Endereço:** https://ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/
 
-A página é uma só para todos. Quem quiser mais detalhe escolhe *Conferido* ou *Publicado* na lista das
-estações e no calendário do último ano, e abre *Ver a análise destas leituras* em Quanto dá para confiar.
+A página é uma só para todos, e cada estação tem um número só. A leitura que não combina com o resto da
+rede fica fora da conta, e o painel mostra qual foi, há quantos dias e por quê.
 
 O painel está em fase de teste. A linha `robots` no começo do `docs/index.html` pede aos buscadores
 que não o mostrem. Apague essa linha quando ele for divulgado.
@@ -69,10 +69,11 @@ qualidade do ar* e clique em **Run workflow**.
 
 ## Leituras em verificação
 
-O índice conferido deixa de fora as leituras que não combinam com o resto da rede. A lista fica em
-`dados/verificacao.json` e pode ser editada direto no GitHub.
+O índice que o painel mostra deixa de fora as leituras que não combinam com o resto da rede. A lista fica em
+`dados/verificacao.json` e pode ser editada direto no GitHub. Os dois números continuam nos arquivos de
+`dados/diario.csv`, na coluna `publicado` (com todas as leituras) e na coluna `conferido` (o que o painel mostra).
 
-- Com `"efeito": "fora"` a leitura sai do índice conferido. Com `"efeito": "aviso"` ela continua no índice e a página mostra o texto de `"rotulo"` ao lado.
+- Com `"efeito": "fora"` a leitura sai da conta. Com `"efeito": "aviso"` ela conta e a página mostra o texto de `"rotulo"` ao lado.
 - Para tirar uma leitura da lista, preencha `"ate"` com o último dia em que ela esteve errada, ou apague o item.
 - Para incluir, copie um item e troque as estações, o poluente, a data e o motivo.
 - Um sensor parado em zero entra sozinho e sai sozinho quando volta a medir.
