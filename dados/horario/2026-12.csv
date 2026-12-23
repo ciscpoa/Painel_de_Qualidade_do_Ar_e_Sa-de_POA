@@ -3248,6 +3248,6 @@ hora,estacao,mp25,mp10,o3,no2,so2,co,iqar,fonte
 2026-12-23T13:00,amrigs,6,5,16,2,23,1,23,helper
 2026-12-23T13:00,movel,,,10,0,13,2,13,helper
 2026-12-23T13:00,restinga,6,4,15,4,40,1,40,helper
-2026-12-23T13:00,rodoviaria,9,7,9,4,30,4,,helper
+2026-12-23T13:00,rodoviaria,9,7,9,4,30,4,30,helper
 2026-12-23T13:00,saocarlos,10,7,16,4,92,2,92,helper
 2026-12-23T13:00,upa,5,4,14,5,17,2,17,helper
