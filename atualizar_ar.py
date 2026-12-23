@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 import os
 import sys
 
-from ar import cams, calor, fepam, helper, historico, rede, smamus, vento
+from ar import caminho, cams, calor, fepam, helper, historico, rede, smamus, vento
 from ar.config import (ESTACOES, FUSO, HORAS_LEITURA_ANTIGA, HORAS_NA_PAGINA, PASTA_PAGINA, POLUENTES, URL_HELPER)
 from ar.mapa import Mapa
 from ar.verificacao import Verificacao
@@ -17,6 +17,7 @@ from ar.verificacao import Verificacao
 SAIDA = PASTA_PAGINA / "ar.json"
 ANO = PASTA_PAGINA / "ano.json"
 DIAS_NO_ANO = 366
+HORAS_DO_CAMINHO = 5.5      # o caminho do ar é refeito na sexta hora
 
 
 def aviso(texto: str) -> None:
@@ -101,6 +102,14 @@ def boletim_fepam(agora: datetime) -> list[dict]:
     return fepam.compara(b, historico.le(f"{b[0]['data']}T00:00", f"{b[-1]['data']}T23:00"), list(ESTACOES)) if b else []
 
 
+def caminho_do_ar(agora: datetime, antes: dict | None) -> dict | None:
+    """O caminho muda devagar e pede vento em 182 pontos, então é refeito a cada seis horas."""
+    if antes and datetime.fromisoformat(antes["buscado_em"]) > agora.replace(tzinfo=None) - timedelta(hours=HORAS_DO_CAMINHO):
+        return antes
+    novo = tenta("Caminho do ar, vento a 1.500 m pelo Open-Meteo", lambda: caminho.coleta(agora))
+    return {"buscado_em": agora.strftime("%Y-%m-%dT%H:%M"), "chegadas": novo} if novo else antes
+
+
 def main() -> int:
     agora = datetime.now(FUSO)
     antes = rede.le_json(SAIDA) or {}
@@ -146,6 +155,7 @@ def main() -> int:
         "cams": {"buscado_em": carimbo, **previsao} if previsao else antes.get("cams"),
         "fepam": outra if outra is not None else antes.get("fepam"),
         "vento": {"buscado_em": carimbo, "dias": sopro} if sopro else antes.get("vento"),
+        "caminho": caminho_do_ar(agora, antes.get("caminho")),
         "calor": quente[0] if quente else antes.get("calor"),
         "calorReg": quente[1] if quente else antes.get("calorReg"),
     })

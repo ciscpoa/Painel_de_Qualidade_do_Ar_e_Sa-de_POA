@@ -1,12 +1,17 @@
 """Confere as contas do painel sem internet."""
 import datetime as dt
+import io
+import json
+import sqlite3
+import struct
+import zipfile
 
 import numpy as np
 import pytest
 
 import atualizar_ar
-from ar import calor, fepam, helper, historico, iqar, queimadas, smamus, testes_do_ano, vento
-from ar.config import ESTACOES
+from ar import calor, caminho, fepam, helper, historico, iqar, queimadas, regioes, smamus, testes_do_ano, vento
+from ar.config import ESTACOES, PASTA_PAGINA
 from ar.mapa import Mapa
 from ar.verificacao import Verificacao
 
@@ -188,3 +193,69 @@ def test_boletim_da_fepam(tmp_path):
     assert fepam.compara(b, linhas, ["movel", "upa"]) == [{"d": "2026-12-22", "e": "CETE", "i": 47, "p": "mp25", "est": {"movel": 38}}]
     with pytest.raises(ValueError):
         fepam.interpreta(BOLETIM.replace("47", "-"))
+
+
+# ---------------------------------------------------------------- população e calor do chão por região
+def _geometria(anel, multi=True):
+    """Polígono no formato do GeoPackage, com o envelope que o IBGE usa."""
+    p = np.array(anel + anel[:1], "<f8")
+    pol = struct.pack("<BIII", 1, 3, 1, len(p)) + p.tobytes()
+    corpo = struct.pack("<BII", 1, 6, 1) + pol if multi else pol
+    return b"GP\x00\x03" + struct.pack("<i4d", 4674, p[:, 0].min(), p[:, 0].max(), p[:, 1].min(), p[:, 1].max()) + corpo
+
+
+def test_censo_soma_os_setores_na_regiao_certa(tmp_path):
+    mapa = Mapa.carrega()
+    caixa = lambda la, lo, r=.002: [(lo - r, la - r), (lo + r, la - r), (lo + r, la + r), (lo - r, la + r)]
+    assert regioes.centro(_geometria(caixa(-30.05, -51.2))) == pytest.approx((-30.05, -51.2))
+    assert regioes.centro(_geometria([(0, 0), (6, 0), (0, 3)], multi=False)) == pytest.approx((1, 2))
+
+    e, arq = ESTACOES["restinga"], tmp_path / "rs.gpkg"
+    with sqlite3.connect(arq) as bd:
+        bd.execute("CREATE TABLE gpkg_geometry_columns (table_name, column_name)")
+        bd.execute("INSERT INTO gpkg_geometry_columns VALUES ('RS_setores', 'geom')")
+        bd.execute("CREATE TABLE RS_setores (CD_SETOR, CD_MUN, v0001, geom)")
+        bd.executemany("INSERT INTO RS_setores VALUES (?,?,?,?)", [
+            ("431490200000001", "4314902", 300, _geometria(caixa(e["lat"], e["lon"]))),
+            ("431490200000002", "4314902", 100, _geometria(caixa(e["lat"] + .003, e["lon"]))),
+            ("430000000000001", "4300000", 999, _geometria(caixa(e["lat"], e["lon"])))])
+    st = regioes.setores(str(arq))
+    assert {k: v[0] for k, v in st.items()} == {"431490200000001": 300, "431490200000002": 100}
+
+    cod = {"total": "V01006", "c4": "V01031", "c9": "V01032", "i60": "V01040", "i70": "V01041"}
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("setores.csv", 'CD_setor;V01006;V01031;V01032;V01040;V01041\n431490200000001;300;30;15;45;60\n431490200000002;100;X;X;X;X\n350000000000001;1;1;1;1;1\n')
+    ida = regioes.idades(z.getvalue(), set(st), cod)
+    assert ida == {"431490200000001": {"total": 300, "c4": 30, "c9": 15, "i60": 45, "i70": 60}}
+    s = regioes.soma(mapa, st, ida)
+    n = mapa.regiao(e["lat"], e["lon"])["n"]
+    assert s[n] == {"pop": 400, "c4": 40, "c9": 20, "i60": 60, "i70": 80} and sum(x["pop"] for x in s.values()) == 400
+
+
+def test_dicionario_do_ibge_diz_o_codigo_de_cada_idade():
+    linhas = [("V01006", "Quantidade de moradores"), ("V01009", "Sexo masculino, 0 a 4 anos"), ("V01020", "Sexo feminino, 0 a 4 anos"), ("V01031", "0 a 4 anos"),
+              ("V01032", "5 a 9 anos"), ("V01036", "50 a 54 anos"), ("V01040", "60 a 69 anos"), ("V01041", "70 anos ou mais"), ("V01317", "0 a 4 anos, cor ou raça branca")]
+    ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    textos = [t for par in linhas for t in par]
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("xl/sharedStrings.xml", f"<sst {ns}>" + "".join(f"<si><t>{t}</t></si>" for t in textos) + "</sst>")
+        f.writestr("xl/worksheets/sheet1.xml", f"<worksheet {ns}><sheetData>" + "".join(f'<row><c t="s"><v>{2 * k}</v></c><c t="s"><v>{2 * k + 1}</v></c></row>' for k in range(len(linhas))) + "</sheetData></worksheet>")
+    assert regioes.codigos(z.getvalue()) == {"total": "V01006", "c4": "V01031", "c9": "V01032", "i60": "V01040", "i70": "V01041"}
+
+
+# ---------------------------------------------------------------- caminho do ar
+def test_caminho_do_ar_vai_contra_o_vento():
+    areas = json.loads((PASTA_PAGINA / "america.json").read_text(encoding="utf-8"))["areas"]
+    assert caminho.onde(-30.0, -51.6, areas) == "Rio Grande do Sul" and caminho.onde(-27.3, -50.4, areas) == "Santa Catarina"
+    assert caminho.onde(-30.0, -45.0, areas) == "oceano" and caminho.onde(-17.0, -63.0, areas) == "Bolívia"
+    horas = [f"{d:%Y-%m-%dT%H}:00" for d in (dt.datetime(2026, 12, 20) + dt.timedelta(hours=k) for k in range(120))]
+    norte = np.zeros((2, 120, len(caminho.LATS), len(caminho.LONS)))
+    norte[1] = -5.0                                   # vento de norte a 5 m/s: o ar vem do norte, 432 km por dia
+    agora, amanha = caminho.monta(horas, norte, dt.datetime(2026, 12, 23, 14, 27), areas)
+    assert agora["t"] == "2026-12-23T14:00" and amanha["t"] == "2026-12-24T12:00" and len(agora["p"]) == 25
+    assert agora["p"][8][0] == pytest.approx(-30.03 + 432 / 111.195, abs=.06) and agora["p"][8][1] == -51.2
+    assert agora["nomes"][0] == "Paraná" and len(agora["nomes"]) == 3
+    norte[1] = -15.0                                  # sai da grade antes dos três dias
+    assert len(caminho.monta(horas, norte, dt.datetime(2026, 12, 23, 14), areas)[0]["nomes"]) < 3

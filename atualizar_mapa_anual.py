@@ -5,6 +5,7 @@ de verificação que está valendo.
 
     python atualizar_mapa_anual.py            refaz os testes e, se saiu um ano novo do SatPM, o mapa
     python atualizar_mapa_anual.py --mapa     refaz o mapa mesmo sem ano novo
+    python atualizar_mapa_anual.py --regioes  só confere a população e o calor do chão das regiões
 """
 from __future__ import annotations
 
@@ -13,17 +14,51 @@ from functools import cache
 import sys
 import warnings
 
-from ar import historico, rede, satpm, testes_do_ano as t
+from ar import historico, rede, regioes, satpm, testes_do_ano as t
 from ar.config import FUSO, PASTA_PAGINA
+from ar.mapa import Mapa
 from ar.verificacao import Verificacao
 
 warnings.simplefilter("ignore", RuntimeWarning)
-MAPA, TESTES = PASTA_PAGINA / "satelite.json", PASTA_PAGINA / "validacao.json"
+MAPA, TESTES, REGIOES = PASTA_PAGINA / "satelite.json", PASTA_PAGINA / "validacao.json", PASTA_PAGINA / "regioes.json"
+
+
+def atualiza_regioes(hoje) -> int:
+    """População do Censo, que se busca uma vez, e calor do chão, refeito quando termina um verão."""
+    antes = rede.le_json(REGIOES) or {"regioes": []}
+    linhas, mapa, falhas = {x["n"]: dict(x) for x in antes["regioes"]}, Mapa.carrega(), 0
+    for r in mapa.regioes:
+        linhas.setdefault(r["n"], {"n": r["n"]})
+    if not all("pop" in x for x in linhas.values()):
+        try:
+            for n, x in regioes.populacao(mapa).items():
+                linhas[n].update(x)
+        except Exception as e:  # noqa: BLE001 - sem o Censo o resto da rodada continua
+            print(f"::warning::Censo: {type(e).__name__}: {e}")
+            falhas += 1
+    verao = hoje.year if hoje.month >= 4 else hoje.year - 1
+    if antes.get("verao") != verao:
+        try:
+            antes["calor"], c = regioes.calor(mapa, verao)
+            antes["verao"] = verao
+            for n, x in c.items():
+                linhas[n].update(x)
+        except Exception as e:  # noqa: BLE001 - idem, e a próxima rodada tenta de novo
+            print(f"::warning::calor do chão: {type(e).__name__}: {e}")
+            falhas += 1
+    novo = {**antes, "regioes": [linhas[n] for n in sorted(linhas)]}
+    if any(len(x) > 1 for x in novo["regioes"]) and novo != rede.le_json(REGIOES):
+        rede.grava_json(REGIOES, {**novo, "gerado": hoje.isoformat()})
+    for x in novo["regioes"]:
+        print(x)
+    return falhas
 
 
 def main() -> int:
     hoje = datetime.now(FUSO).date()
-    sat, falhas = rede.le_json(MAPA), 0
+    sat, falhas = rede.le_json(MAPA), atualiza_regioes(hoje)
+    if "--regioes" in sys.argv:
+        return 1 if falhas else 0
     ultimo = sat["serie"]["anos"][-1] if sat else 2024
     if sat is None or "--mapa" in sys.argv or satpm.existe(ultimo + 1):
         ultimo += satpm.existe(ultimo + 1)
