@@ -432,7 +432,8 @@ footer p { margin: 0 0 8px; } footer a { color: #00666d; }
 .eixo-h { font-size: 13px; color: var(--tinta2); font-variant-numeric: tabular-nums; margin-top: -4px; } .eixo-h span { white-space: nowrap; }
 .horas > .ajuda { margin-top: 10px; }
 .mais { background: none; border: 0; border-radius: 0; padding: 0; } .mais > summary { min-height: 40px; display: inline-flex; gap: 10px; font: 650 14.5px/1.3 var(--corpo); color: var(--marca); } .mais > .rolagem { margin-top: 4px; }
-@media (min-width: 1040px) { .agora { grid-template-rows: auto 1fr auto; } .hoje { grid-column: 2; grid-row: 1 / 3; } .manchete, .horas { grid-column: 1; } .horas { align-self: end; } .estacoes, .mapa { grid-row: 3; } }
+@media (min-width: 1040px) { .agora { grid-template-rows: auto 1fr auto; } .hoje { grid-column: 2; grid-row: 1 / 3; } .manchete, .horas { grid-column: 1; } .horas { align-self: end; } .estacoes, .mapa { grid-row: 3; }
+  .agora:has(.horas details[open]) .hoje { align-self: start; } }
 @media (max-width: 620px) {
   .escolhas { grid-template-columns: minmax(0, 1fr); gap: 8px; } .hrs { grid-template-columns: minmax(0, 1fr); gap: 5px; } .hrs .dia { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; } .hrs .vazia { display: none; } .eixo-h { margin-top: 0; }
   .trilha-h > span { height: 46px; } .trilha-h, .eixo-h { gap: 0 1px; } .hoje .seg, .horas .seg { width: auto; }
