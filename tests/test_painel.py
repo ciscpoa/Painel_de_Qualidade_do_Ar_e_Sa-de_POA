@@ -4,6 +4,7 @@ import datetime as dt
 import numpy as np
 import pytest
 
+import atualizar_ar
 from ar import helper, historico, iqar, queimadas, smamus
 from ar.config import ESTACOES
 from ar.mapa import Mapa
@@ -53,6 +54,16 @@ def test_indice_do_dia_sem_a_leitura_em_verificacao(tmp_path):
     historico.junta({(f"2026-12-21T{h:02d}:00", "amrigs"): {"mp25": 10, "o3": 22, "so2": 90, "iqar": 90} for h in range(24)}, "helper", True, tmp_path)
     d = historico.atualiza_diario("2026-12-21T00:00", "2026-12-21T23:00", ver, tmp_path)[("2026-12-21", "amrigs")]
     assert (d["publicado"], d["conferido"], d["horas"]) == (90, 22, 24)
+
+
+def test_indice_publicado_quando_um_poluente_atrasa(monkeypatch):
+    """Às 12h12 de 23/12/2026 a rede publicou 13 na Unidade Móvel, porque o MP2,5 das 11h ainda não tinha chegado."""
+    hora = "2026-12-23T11:00"
+    monkeypatch.setattr(atualizar_ar.historico, "le", lambda i, f: {(hora, "movel"): {"iqar": 13}, (hora, "upa"): {"iqar": 20}})
+    e = [{"id": "movel", "hora": hora, "pol": {"mp25": 33, "so2": 13}}, {"id": "upa", "hora": hora, "pol": {"mp25": 6, "so2": 20}},
+         {"id": "amrigs", "hora": hora, "pol": {"o3": 9}}, {"id": "restinga", "hora": None, "pol": {}, "pub": None}]
+    atualizar_ar.publicado(e)
+    assert [x["pub"] for x in e] == [33, 20, 9, None]
 
 
 def test_sensor_parado_em_zero():

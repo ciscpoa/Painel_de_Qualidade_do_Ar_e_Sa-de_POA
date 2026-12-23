@@ -68,14 +68,19 @@ def monta_estacoes(sers: dict, inicio: str, posicoes: dict, mapa: Mapa) -> tuple
 
 
 def publicado(estacoes: list[dict]) -> None:
-    """Acrescenta o índice que a rede publica, na hora da última leitura da estação."""
+    """Acrescenta o índice que a rede publica na última leitura da estação.
+
+    No começo da hora a rede já publica o índice, às vezes sem um poluente que ainda não chegou. Para o número
+    não cair à toa, vale também a leitura anterior desse poluente, a mesma que a página mostra.
+    """
     horas = [e["hora"] for e in estacoes if e["hora"]]
     if not horas:
         return
     linhas = historico.le(min(horas), max(horas))
     for e in estacoes:
         if e["hora"]:
-            e["pub"] = linhas.get((e["hora"], e["id"]), {}).get("iqar") or max(e["pol"].values(), default=None)
+            iqar = linhas.get((e["hora"], e["id"]), {}).get("iqar")
+            e["pub"] = max((v for v in (iqar, *e["pol"].values()) if v is not None), default=None)
 
 
 def grava_ano(diario: dict, hoje: str) -> None:
