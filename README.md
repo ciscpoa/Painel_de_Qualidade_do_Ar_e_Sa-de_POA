@@ -1,12 +1,15 @@
 # Painel de Qualidade do Ar e Saúde de Porto Alegre
 
-Painel público do CISC, Centro de Informação em Saúde e Clima. Mostra o índice de qualidade do ar de
-cada estação, o que fazer hoje por região e por público, o melhor horário para sair, a previsão para
-48 horas com margem, o calor, o sinal de fumaça visto por satélite, de onde o ar veio e onde agir primeiro.
+Painel público do CISC, Centro de Informação em Saúde e Clima. A página tem duas partes:
 
-**Endereço:** https://ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/
+- **Como está o ar**, para toda a população. Diz em poucas palavras como está o ar em cada bairro, o que
+  fazer, a melhor hora para sair e os próximos dias.
+- **Dados e métodos**, para quem quer conferir. Mostra o índice de cada estação, a previsão para 48 horas com
+  margem, o calor, o sinal de fumaça visto por satélite, de onde o ar veio, onde agir primeiro, os testes e as regras.
 
-A página é uma só para todos, e cada estação tem um número só. A leitura parada, ou alta demais sem que
+**Endereço:** https://ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Saude_POA/
+
+As duas partes usam as mesmas contas, e cada estação tem um número só. A leitura parada, ou alta demais sem que
 nada a confirme, fica fora da conta. O painel mostra qual foi, há quantos dias e por quê.
 
 O painel está em fase de teste. A linha `robots` no começo do `docs/index.html` pede aos buscadores
@@ -24,11 +27,28 @@ bom e mostra o horário dele.
 | `atualizar_satelite.py` | Sinal de fumaça, NO₂ e SO₂ do Sentinel-5P, queimadas do INPE | A cada rodada, só quando há dado novo |
 | `atualizar_mapa_anual.py` | MP2,5 de longo prazo do SatPM, moradores e calor do chão por região, e os testes com um ano de leituras | Uma vez por mês, ou à mão |
 | `ar/` | As contas e a leitura de cada fonte | |
-| `docs/` | A página, `index.html`, `estilo.css` e `app.js` | |
+| `docs/` | A página. `simples.js` e `simples.css` fazem a primeira parte. `app.js` e `estilo.css` fazem as contas e a parte de dados. As duas estão no `index.html` | |
 | `docs/dados/` | Os arquivos que a página lê | |
 | `dados/` | O histórico, em CSV que abre no Excel. `horario/` tem o ano inteiro hora a hora, `diario.csv` o índice de cada dia, `fepam.csv` os boletins da Fepam e `verificacao_regra.csv` o que entrou e saiu da verificação | |
 | `tests/` | Testes das contas, rodam antes de cada publicação | |
 | `notebooks/` | O mapa de satélite passo a passo, para Colab ou VS Code | |
+
+## A primeira página
+
+Entrou em 29/12/2026, a pedido do CISC, para a população entender melhor. Os textos e os desenhos ficam em
+`docs/simples.js`, que precisa ser carregado antes do `app.js`:
+
+- `BAIRROS` liga os 94 bairros às 17 regiões. No bairro vale a estação da região. Sem estação, vale a média das
+  outras, e a frase diz que o ar *deve estar* assim.
+- `EFEITO` diz o que cada faixa faz na saúde, pelo Quadro 2 da orientação do Ministério do Meio Ambiente.
+- `RUA` tem os limites de *Pode*, *Com cuidado* e *Evite*. `JANELA` e `MASCARA` seguem só o ar.
+- `FALA` tem os conselhos da Nota Técnica nº 103/2026 em palavras do dia a dia, por público e por faixa.
+
+Os estudos que apoiam a escrita e a comparação com a página anterior estão na própria página, em *Como a primeira
+página foi escrita*. O bairro, o público e o tamanho da letra ficam só no aparelho da pessoa.
+
+Ao mudar um arquivo `.css` ou `.js`, troque o número depois de `?v=` no `docs/index.html`. Sem isso, o navegador
+de quem já visitou pode usar o arquivo antigo por alguns minutos.
 
 ## Atualização de hora em hora
 
@@ -47,10 +67,10 @@ o histórico da tarefa:
   permissão **Actions: Read and write**.
 
 Para criar a tarefa do zero, copie a das estações do Painel de Sensação Térmica e troque o endereço para
-`https://api.github.com/repos/ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/actions/workflows/atualizar_painel.yml/dispatches`
+`https://api.github.com/repos/ciscpoa/Painel_de_Qualidade_do_Ar_e_Saude_POA/actions/workflows/atualizar_painel.yml/dispatches`
 e o horário para o minuto 12. O corpo e os cabeçalhos são os mesmos. No servidor do CISC, o GitHub CLI no
 cron (`12 * * * *`) faz a mesma coisa:
-`gh workflow run atualizar_painel.yml -R ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA`.
+`gh workflow run atualizar_painel.yml -R ciscpoa/Painel_de_Qualidade_do_Ar_e_Saude_POA`.
 
 Nunca grave o token no repositório. Para atualizar à mão, abra **Actions**, escolha *Atualizar painel de
 qualidade do ar* e clique em **Run workflow**.
@@ -61,7 +81,9 @@ qualidade do ar* e clique em **Run workflow**.
 | --- | --- | --- |
 | Verificar os sensores | SMAMUS e empresa que opera a rede | Evita alerta errado no próximo inverno. O ideal é deixar cada compacta ao lado da de referência por algumas semanas |
 | Receber a API da SMAMUS | SMAMUS | Hoje só o índice é público. Com a concentração de cada hora, a previsão fica mais precisa |
-| Aprovar os cuidados e o critério de calor com ar | Vigilância em Saúde | Dá respaldo para a orientação que vai para a população e para a rede |
+| Aprovar os cuidados, os conselhos em linguagem simples, os limites das placas e o critério de calor com ar | Vigilância em Saúde | Dá respaldo para a orientação que vai para a população e para a rede |
+| Testar a primeira página com moradores | CISC | Mostra se as frases e os desenhos são entendidos por quem não é da área |
+| Enviar o logo do VIGIAR, se houver | CISC | Não achamos um logo oficial. O nome vai escrito, e há um lugar marcado no rodapé |
 | Perguntar sobre a Unidade Móvel | SMAMUS | O MP2,5 dela subiu de 4 para 17 µg/m³ em fevereiro de 2026. Falta saber se foi conserto, calibração ou troca de lugar |
 | Pedir os dados por hora da Fepam | Fepam | A estação do Menino Deus serve de referência para corrigir as compactas e mostra se o SO₂ alto é real. Hoje só há um boletim por dia |
 | Pedir a contagem diária de atendimentos respiratórios | Vigilância em Saúde | Permite mostrar a saúde ao lado do ar e do calor e achar limites próprios de Porto Alegre. São só números por dia, sem nomes |

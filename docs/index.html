@@ -3,58 +3,119 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Qualidade do Ar e Saúde em Porto Alegre</title>
-<meta name="description" content="Índice de qualidade do ar por estação, previsão para 48 horas, calor, fumaça vista por satélite e o que fazer em cada faixa. CISC, Porto Alegre.">
+<title>Como está o ar em Porto Alegre</title>
+<meta name="description" content="Como está o ar agora em cada bairro de Porto Alegre, o que fazer, a melhor hora para sair e os próximos dias. CISC, Diretoria de Vigilância em Saúde.">
 <!-- Enquanto o painel estiver em teste, os buscadores não o mostram. Para liberar, apague a linha abaixo. -->
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="img/favicon-64.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="estilo.css">
+<!-- Ao mudar um arquivo .css ou .js, troque o número depois de ?v=, para o navegador de quem já visitou não usar o antigo. -->
+<link rel="stylesheet" href="estilo.css?v=20261229">
+<link rel="stylesheet" href="simples.css?v=20261229">
 </head>
-<body class="vazio">
-<header class="cabecalho">
-  <div class="largura">
-    <img class="marca" src="img/cisc-marca.png" width="285" height="289" alt="CISC">
-    <div class="titulos">
-      <p>CISC, Centro de Informação em Saúde e Clima</p>
-      <h1>Painel de Qualidade do Ar e Saúde de Porto Alegre</h1>
-      <p>Ar e calor por região, previsão para 48 horas e o que fazer em cada faixa</p>
-    </div>
-    <div class="acoes">
-      <button class="btn" id="guardar" type="button" hidden title="Baixa um arquivo com os dados deste momento, para abrir sem internet">Guardar cópia</button>
-      <button class="btn" id="tema" type="button">Tema escuro</button>
-    </div>
-  </div>
-</header>
-<div class="prototipo" role="note"><p class="largura"><strong id="faixa-fase">Painel em fase de teste, com dados preliminares.</strong> <span id="faixa-topo"></span></p></div>
-<nav class="atalhos" aria-label="Seções do painel"><div class="largura">
-  <a href="#agora">Agora</a><a href="#dias">Próximos dias</a><a href="#cuidados">O que fazer</a><a href="#satelite" id="nav-sat" hidden>Fumaça e satélite</a><a href="#ano">Último ano</a><a href="#prioridade">Prioridades</a><a href="#confianca">Confiança nos dados</a><a href="#dados">Sobre os dados</a>
+<body class="vazio" data-parte="simples">
+<a class="pula" href="#principal">Pular para o conteúdo</a>
+<header class="cabeca"><div class="largura">
+  <a class="topo-nome" href="#inicio"><img class="marca" src="img/cisc-marca.png" width="285" height="289" alt="CISC"><span><h1>Qualidade do Ar e Saúde</h1><small>Porto Alegre<span class="vigiar">Programa VIGIAR</span></small></span></a>
+  <nav class="partes" aria-label="Partes do painel"><a href="#inicio" data-vai="simples" aria-current="page">Como está o ar</a><a href="#tecnico" data-vai="dados">Dados e métodos</a></nav>
+  <div class="acoes"><button class="btn" id="letra" type="button">A+</button><button class="btn" id="tema" type="button">Tema escuro</button></div>
+</div></header>
+<div class="prototipo" role="note"><p class="largura"><strong id="faixa-fase">Em teste, com dados preliminares.</strong> <span id="faixa-topo"></span></p></div>
+<nav class="atalhos" aria-label="Partes de dados e métodos" data-parte-de="dados" hidden><div class="largura">
+  <a href="#agora">Agora</a><a href="#dias">Próximos dias</a><a href="#cuidados">Orientação por faixa</a><a href="#satelite" id="nav-sat" hidden>Fumaça e satélite</a><a href="#ano">Último ano</a><a href="#prioridade">Prioridades</a><a href="#confianca">Confiança nos dados</a><a href="#dados">Sobre os dados</a><a href="#linguagem">Como foi escrito</a>
 </div></nav>
 
-<main class="largura" id="principal">
-  <div class="falha painel" id="falha" role="alert" hidden></div>
-  <noscript><div class="falha painel"><p>Este painel precisa do JavaScript ligado no navegador.</p></div></noscript>
+<main id="principal" tabindex="-1">
+<div class="largura"><div class="falha painel" id="falha" role="alert" hidden></div>
+<noscript><div class="falha painel"><p>Este painel precisa do JavaScript ligado no navegador.</p></div></noscript></div>
 
-  <section class="agora" id="agora" aria-label="Situação agora">
+<div id="simples">
+  <section class="ceu f0" id="inicio" aria-labelledby="ceu-frase">
+    <div class="meio ceu-corpo">
+      <div class="onde"><label for="sel-bairro" data-ico="pino"><span><span class="so-largo">Escolha </span>seu bairro</span></label><select id="sel-bairro"><option value="">Porto Alegre toda</option></select></div>
+      <div class="ceu-frase" aria-live="polite">
+        <div id="ceu-rosto"></div>
+        <div><p class="ceu-quando" id="ceu-quando">Agora</p><h2 id="ceu-frase">Carregando o ar da cidade</h2><p class="ceu-apoio" id="ceu-apoio"></p></div>
+      </div>
+      <ul class="ceu-avisos" id="ceu-avisos" hidden></ul>
+      <div class="ceu-botoes"><button type="button" class="bt" id="ouvir" aria-pressed="false" data-ico="som" hidden><span>Ouvir</span></button><a class="bt so-largo" href="#fazer">O que fazer agora</a></div>
+    </div>
+    <div class="ceu-arte" id="ceu-arte" aria-hidden="true"></div>
+    <div class="ceu-agua"><div class="meio"><div class="escala-caixa"><div class="escala" id="escala"></div><p id="escala-texto"></p></div></div></div>
+  </section>
+
+  <section class="meio" id="fazer" aria-labelledby="t-fazer">
+    <h2 id="t-fazer">O que fazer agora</h2><p class="sub" id="fazer-quando"></p>
+    <div id="quem" role="group" aria-label="Para quem é a orientação"></div>
+    <ul class="placas" id="placas" aria-live="polite"></ul>
+    <div class="fazer-pe">
+      <ul class="conselhos" id="conselhos"></ul>
+      <div class="avise"><h3>Avise quem precisa</h3><div class="avise-bts"><button class="bt cheio" id="btn-imagem" type="button" data-ico="manda"><span>Imagem para WhatsApp</span></button><button class="bt" id="btn-texto" type="button" data-ico="copia"><span>Copiar texto</span></button></div></div>
+    </div>
+    <div class="calor-hoje" id="calor-hoje" hidden></div>
+    <p class="regra">Orientação do ar, <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Ministério da Saúde, NT 103/2026</a>. <a href="#regras">Ver a regra</a></p>
+  </section>
+
+  <section class="meio" id="melhor" aria-labelledby="t-melhor" hidden>
+    <h2 id="t-melhor">Melhor hora para sair</h2><p class="sub">Junta ar, calor, sol, chuva e vento.</p>
+    <ul class="melhor-dias" id="melhor-dias"></ul>
+    <p class="regra"><a href="#horas">Ver hora a hora</a></p>
+  </section>
+
+  <section class="meio" id="proximos" aria-labelledby="t-prox">
+    <h2 id="t-prox">Próximos dias</h2>
+    <ol class="semana" id="semana"></ol>
+    <p class="regra"><span id="semana-nota"></span> <a href="#dias">Ver a previsão completa</a></p>
+  </section>
+
+  <section class="meio" id="regioes" aria-labelledby="t-reg">
+    <h2 id="t-reg">O ar em cada região</h2>
+    <div class="regs-simples">
+      <div class="ms-lado"><div class="mapa-caixa" id="mapa-simples"></div><p class="ms-leg"><span><i class="cheia"></i>medido por estação</span><span><i class="risca"></i>estimado</span></p></div>
+      <div><div class="ms-cartao" id="ms-cartao" aria-live="polite"></div><h3 class="ms-tit">Onde o ar é medido</h3><ul class="ms-lista" id="ms-lista"></ul><p class="regra"><a href="#agora">Ver os números de cada estação</a></p></div>
+    </div>
+  </section>
+
+  <section class="meio" id="corpo" aria-labelledby="t-corpo">
+    <div class="corpo-caixa">
+      <div><h2 id="t-corpo">Fique atento ao corpo</h2>
+        <ul class="sintomas"><li data-ico="tosse"><span>Tosse e cansaço</span></li><li data-ico="olho"><span>Ardor nos olhos, nariz e garganta</span></li><li data-ico="cabeca"><span>Dor de cabeça</span></li><li data-ico="pulmao"><span>Chiado ou crise de asma</span></li><li data-ico="coracao"><span>Coração acelerado</span></li></ul></div>
+      <div class="ajuda-ja"><p data-ico="unidade"><span>Sentiu algum destes? Procure a <strong>unidade de saúde</strong> mais perto de casa.</span></p>
+        <a class="samu" href="tel:192" data-ico="fone"><span>Falta de ar forte ou dor no peito<b>Ligue 192, SAMU</b></span></a></div>
+    </div>
+  </section>
+
+  <section class="origem" id="origem" aria-labelledby="t-origem"><div class="meio">
+    <h2 id="t-origem">De onde vem a poluição</h2>
+    <ul class="fontes-ar">
+      <li data-ico="onibus"><h3>Trânsito</h3><p>Carros, motos, ônibus e caminhões soltam fumaça o dia todo.</p><p class="faca">Ande a pé, de bicicleta ou de ônibus quando der.</p></li>
+      <li data-ico="fabrica"><h3>Indústrias</h3><p>Fábricas e olarias soltam fumaça e gases.</p><p class="faca">Viu fumaça escura? Ligue <a href="tel:156">156</a>, opção 9.</p></li>
+      <li data-ico="fogo"><h3>Queimadas e lixo</h3><p>A fumaça viaja longe com o vento. <span id="fumaca-agora"></span></p><p class="faca">Não queime lixo nem folhas. Fogo no mato, ligue <a href="tel:193">193</a>.</p></li>
+      <li data-ico="cigarro"><h3>Cigarro em casa</h3><p>A fumaça faz mal também a quem não fuma.</p><p class="faca">Quer parar? A unidade de saúde ajuda de graça.</p></li>
+    </ul></div>
+  </section>
+
+  <section class="meio" id="sabemos" aria-labelledby="t-sab">
+    <h2 id="t-sab">Como sabemos disso</h2>
+    <ol class="sabemos">
+      <li data-ico="estacao"><h3>Medimos</h3><p id="sab-mede"></p></li>
+      <li data-ico="confere"><h3>Conferimos</h3><p>Comparamos as leituras com a Fepam, com o satélite e com a estação de referência.</p></li>
+      <li data-ico="preve"><h3>Prevemos</h3><p id="sab-preve"></p></li>
+      <li data-ico="aprox"><h3>Mostramos o limite</h3><p id="sab-limite"></p></li>
+    </ol>
+    <a class="porta" href="#tecnico"><span><b>Dados e métodos</b>Números de cada estação, testes, regras e fontes, para quem quer conferir.</span><span data-ico="seta"></span></a>
+  </section>
+</div>
+
+<div id="tecnico" class="largura" hidden>
+  <div class="abertura"><div><h2>Dados e métodos</h2><p>Os números, os testes e as regras que sustentam a primeira página. Aqui nada foi simplificado.</p></div>
+    <button class="btn-tabela" id="guardar" type="button" hidden title="Baixa um arquivo com os dados deste momento, para abrir sem internet">Guardar cópia</button></div>
+  <section class="agora semhoje" id="agora" aria-label="Situação agora">
     <div class="manchete">
       <h2 id="manchete">Carregando as leituras</h2>
       <p id="manchete-apoio"></p>
       <p id="manchete-sat" hidden></p>
       <p class="fonte" id="manchete-fonte"></p>
-    </div>
-    <div class="hoje painel" id="hoje">
-      <div class="lado"><h3>O que fazer</h3>
-        <div class="seg p" id="seg-hoje" role="group" aria-label="Para qual dia"><button type="button" data-dia="0" aria-pressed="true">Hoje</button><button type="button" data-dia="1" aria-pressed="false">Amanhã</button></div></div>
-      <div class="escolhas"><label>Onde<select id="sel-lugar"></select></label><label>Para quem<select id="sel-perfil"></select></label></div>
-      <div id="hoje-blocos" aria-live="polite"></div>
-      <div class="hoje-pe"><p><strong>Falta de ar intensa ou dor no peito</strong> pedem atendimento de urgência. SAMU 192.</p>
-        <div class="botoes"><button class="btn-tabela" id="btn-imagem" type="button">Imagem para WhatsApp</button><button class="btn-tabela" id="btn-texto" type="button">Copiar texto</button></div></div>
-    </div>
-    <div class="horas painel" id="horas" hidden>
-      <h3>Melhor horário para sair</h3><p class="horas-resp" id="horas-resp" aria-live="polite"></p>
-      <div class="hrs" id="hrs"></div>
-      <p class="ajuda" id="horas-nota"></p>
-      <details class="mais"><summary>Ver hora a hora em tabela</summary><div class="rolagem alta" id="tab-horas" tabindex="0" aria-label="Tabela do melhor horário"></div></details>
     </div>
     <div class="estacoes painel">
       <div class="lado"><div><h3>Índice de qualidade do ar (IQAr) por estação</h3>
@@ -74,6 +135,12 @@
       <figcaption><div class="leg" id="mapa-leg"></div></figcaption>
       <div class="cartao" id="cartao" aria-live="polite"></div>
     </figure>
+    <div class="horas painel" id="horas" hidden>
+      <h3>Melhor horário para sair, hora a hora</h3><p class="horas-resp" id="horas-resp" aria-live="polite"></p>
+      <div class="hrs" id="hrs"></div>
+      <p class="ajuda" id="horas-nota"></p>
+      <details class="mais"><summary>Ver hora a hora em tabela</summary><div class="rolagem alta" id="tab-horas" tabindex="0" aria-label="Tabela do melhor horário"></div></details>
+    </div>
   </section>
   <details class="painel abre"><summary>Ver as 17 regiões em tabela</summary><div class="corpo"><div class="rolagem" id="tab-regioes"></div></div></details>
 
@@ -209,8 +276,8 @@
       <tr><td>Moradores por região</td><td><a href="https://www.ibge.gov.br/estatisticas/sociais/trabalho/22827-censo-demografico-2022.html" target="_blank" rel="noopener noreferrer">Censo 2022 do IBGE</a>, somado por setor</td><td>Muda no próximo Censo</td></tr>
       <tr id="linha-chao"><td>Calor do chão</td><td>Satélite Aqua, da NASA, <a href="https://lpdaac.usgs.gov/products/myd11a2v061/" target="_blank" rel="noopener noreferrer">produto MYD11A2</a>, com pontos de 1 km</td><td>Uma vez por ano, depois do verão</td></tr>
       </tbody></table></div>
-      <p class="obs">Os dados que o painel usa ficam <a href="https://github.com/ciscpoa/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/tree/main/dados" target="_blank" rel="noopener noreferrer">guardados no GitHub</a>, hora a hora, em arquivos que abrem no Excel.</p></div></details>
-    <details><summary>Que regra cada parte segue</summary><div class="corpo"><div class="rolagem"><table class="fontes">
+      <p class="obs">Os dados que o painel usa ficam <a href="https://github.com/ciscpoa/Painel_de_Qualidade_do_Ar_e_Saude_POA/tree/main/dados" target="_blank" rel="noopener noreferrer">guardados no GitHub</a>, hora a hora, em arquivos que abrem no Excel.</p></div></details>
+    <details id="regras"><summary>Que regra cada parte segue</summary><div class="corpo"><div class="rolagem"><table class="fontes">
       <thead><tr><th>Parte do painel</th><th>Regra</th><th>De quem é</th></tr></thead><tbody>
       <tr><td>Índice e cores</td><td>IQAr, com cinco faixas. O maior poluente define o índice</td><td><a href="https://www.gov.br/mma/pt-br/assuntos/meio-ambiente-urbano-recursos-hidricos-qualidade-ambiental/qualidade-do-ar/indice-de-qualidade-do-ar-iqar/orientacao-tecnica-indice-de-qualidade-do-ar-jan-25.pdf" target="_blank" rel="noopener noreferrer">Ministério do Meio Ambiente</a>, pela Resolução Conama nº 506/2024. A CETESB e o Ministério da Saúde usam as mesmas faixas</td></tr>
       <tr><td>Dado mínimo</td><td>2/3 das horas na média de 24 horas e 3/4 na de 8 horas</td><td><a href="https://www.gov.br/mma/pt-br/centrais-de-conteudo/publicacoes/qualidade-ambiental-e-meio-ambiente-urbano/guia-tecnico-monitoramento-avaliacao-qualidade-do-ar-2026.pdf" target="_blank" rel="noopener noreferrer">Guia técnico do MMA, 2026</a></td></tr>
@@ -218,6 +285,11 @@
       <tr><td>Margem da previsão</td><td>Faixa que cobriu oito de cada dez dias do último ano</td><td>Escolha deste painel, refeita todo mês</td></tr>
       <tr><td>Melhor horário</td><td>O pior fator decide cada hora, das 6h às 22h. <strong>Cuidado</strong> a partir de sensação de 32 °C, UV 6, chuva de 0,5 mm, rajada de 40 km/h ou ar na faixa Ruim. <strong>Evite</strong> a partir de 38 °C, UV 8, chuva de 10 mm, rajada de 60 km/h, temporal ou ar na faixa Muito ruim. Para grupos sensíveis, exercício, escola e trabalho na rua, a sensação conta desde 28 e 34 °C e o ar pede cuidado desde a faixa Moderada. Fora o trabalho na rua, a faixa Ruim já pede para evitar</td><td>Faixas do UTCI e do índice UV da OMS. A combinação é escolha deste painel</td></tr>
       <tr><td>O que fazer</td><td>Orientação por faixa e por público. A partir do nível 3 de calor, o conselho do calor vem primeiro</td><td>Ministério da Saúde, <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Nota Técnica nº 103/2026</a>, e Protocolo de Calor</td></tr>
+      <tr><td>Frase da primeira página</td><td>Na cidade toda vale a estação com o ar pior. No bairro vale a estação da região ou, sem ela, a média das outras, com a palavra <strong>deve</strong>. O efeito na saúde é o de cada faixa no Quadro 2 da orientação técnica</td><td>Ministério do Meio Ambiente, orientação de janeiro de 2025. A escolha da estação é deste painel</td></tr>
+      <tr><td>Pode, com cuidado ou evite</td><td>É a conta do melhor horário para a hora de agora. No calor, exercício e grupos sensíveis pedem cuidado desde a sensação de 28 °C e devem evitar desde 34 °C. Passear, para a população geral, 32 °C e 38 °C. No ar, a população geral deve pegar leve na faixa Ruim, os grupos sensíveis devem adiar o exercício, e todos devem evitar a partir da Muito ruim</td><td>Mesma regra do melhor horário</td></tr>
+      <tr><td>Janelas e máscara</td><td>Janela aberta até a faixa Moderada, fechada nas horas piores na Ruim e fechada da Muito ruim em diante. Máscara PFF2 ou N95 da Muito ruim em diante, para quem precisa sair. Com calor nível 3 ou mais e ar até a faixa Moderada, a janela segue o conselho de manter a casa fresca, fechada de dia e aberta depois que esfria</td><td>Ministério da Saúde, Nota Técnica nº 103/2026 e infográfico do VIGIAR. No calor, <a href="https://www.who.int/news-room/questions-and-answers/item/heatwaves-how-to-stay-cool" target="_blank" rel="noopener noreferrer">Organização Mundial da Saúde</a></td></tr>
+      <tr><td>Conselhos da primeira página</td><td>A Nota Técnica em palavras do dia a dia, por público e por faixa. Primeiro vem o que pede cuidado agora</td><td>Ministério da Saúde e Protocolo de Calor. A equipe da DVS precisa aprovar os textos antes de o painel ser divulgado</td></tr>
+      <tr><td>Bairros</td><td>Cada bairro entra na região do Orçamento Participativo a que pertence</td><td><a href="https://prefeitura.poa.br/smgov/orcamento-participativo" target="_blank" rel="noopener noreferrer">Prefeitura de Porto Alegre</a></td></tr>
       <tr><td>Calor</td><td>Níveis do Protocolo de Calor para os dias e UTCI por região para agora</td><td><a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/" target="_blank" rel="noopener noreferrer">Painel de Sensação Térmica</a> do CISC</td></tr>
       <tr><td>Leituras em verificação</td><td>Cada leitura é comparada todo dia com a Unidade Móvel e com o boletim da Fepam. Entra na lista a que repete o mesmo valor por muitas horas, a que dá valor impossível e a que passa 7 dias longe delas. As cinco compactas são do mesmo tipo, então quando duas ficam longe as cinco entram. Sai depois de 14 dias de acordo, ou quando a SMAMUS confirmar. Fica fora da conta a que está parada e a que está alta demais sem que a Fepam ou o satélite confirmem</td><td>Escolha deste painel, testada com um ano de leituras</td></tr>
       <tr><td>Regiões sem estação</td><td>Recebem a média das estações. A média com peso pela distância e a corrigida pelo satélite foram testadas e erraram quase o mesmo tanto</td><td>Escolha deste painel, testada com um ano de leituras</td></tr>
@@ -234,15 +306,46 @@
     <details><summary>Limites de cada poluente por faixa</summary><div class="corpo"><div class="rolagem" id="tab-faixas"></div>
       <p class="obs">Concentrações em µg/m³, com CO em ppm. O índice da estação é o maior entre os poluentes, não a média deles.</p></div></details>
   </section>
+
+  <section id="linguagem" aria-labelledby="t-ling">
+    <div class="cab-secao"><h2 id="t-ling">Como a primeira página foi escrita</h2>
+      <p>A primeira página diz o mesmo que estes dados, com menos palavras. As contas são as mesmas. Só muda a forma de mostrar.</p></div>
+    <div class="ling">
+      <div class="rolagem"><table class="fontes"><thead><tr><th>Escolha</th><th>Em que se apoia</th></tr></thead><tbody>
+        <tr><td>Poucas palavras ao lado de desenhos simples</td><td>Revisão com 54 ensaios clínicos. Os desenhos ajudam a entender informação de saúde, e mais ainda quem tem pouca leitura. <a href="https://doi.org/10.1016/j.pec.2020.04.010" target="_blank" rel="noopener noreferrer">Schubbe e colegas, 2020</a></td></tr>
+        <tr><td>Botão para ouvir</td><td>Para quem lê muito pouco, o que funciona é o desenho junto com a explicação falada. <a href="https://doi.org/10.1016/j.pec.2005.05.004" target="_blank" rel="noopener noreferrer">Houts e colegas, 2006</a></td></tr>
+        <tr><td>Dizer o que fazer, e não só o número</td><td>Em um ensaio com aviso de qualidade do ar, a mensagem específica aumentou a intenção de se proteger. <a href="https://doi.org/10.1016/j.envint.2019.01.002" target="_blank" rel="noopener noreferrer">D'Antoni e colegas, 2019</a></td></tr>
+        <tr><td>Conselho por grupo, com alternativa</td><td>O conselho precisa ser claro, fácil de seguir e pensado para cada grupo de risco. <a href="https://doi.org/10.1186/s12889-023-17462-1" target="_blank" rel="noopener noreferrer">Tan e colegas, 2023</a></td></tr>
+        <tr><td>Frases curtas e palavras do dia a dia</td><td><a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15263.htm" target="_blank" rel="noopener noreferrer">Lei nº 15.263/2025</a>, Política Nacional de Linguagem Simples</td></tr>
+        <tr><td>Cor sempre com palavra e desenho</td><td>Quem não distingue cores entende pela palavra, pelo rosto ou pelo sinal da placa</td></tr>
+        <tr><td>Sintomas, janelas e máscara</td><td><a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/infograficos/infografico-poluicao-do-ar-e-sua-saude" target="_blank" rel="noopener noreferrer">Infográfico do VIGIAR</a> e <a href="https://www.gov.br/saude/pt-br/composicao/svsa/saude-ambiental/vigiar/notas-tecnicas/nota-tecnica-no-103-2026-cgvam-dvsat-svsa-ms" target="_blank" rel="noopener noreferrer">Nota Técnica nº 103/2026</a>, do Ministério da Saúde</td></tr>
+      </tbody></table></div>
+      <div class="leitura"><h3>Antes e depois</h3>
+        <p>O que aparece ao abrir a página no celular, com os mesmos dados de 28/12/2026 e a mesma conta para as duas versões.</p>
+        <table class="antes"><thead><tr><th scope="col">O que aparece</th><th scope="col">Página anterior</th><th scope="col">Página nova</th></tr></thead><tbody>
+          <tr><td>Siglas técnicas, como MP2,5 e IQAr</td><td>22</td><td>3</td></tr>
+          <tr><td>Números</td><td>90</td><td>52</td></tr>
+          <tr><td>Palavras</td><td>756</td><td>560</td></tr>
+          <tr><td>Palavras por frase</td><td>9,1</td><td>8,0</td></tr>
+          <tr><td>Facilidade de leitura, de 0 a 100</td><td>82</td><td>87</td></tr>
+        </tbody></table>
+        <p class="obs">A facilidade de leitura é o índice de Flesch, com os valores ajustados para o português do Brasil por <a href="https://arxiv.org/abs/2203.12135" target="_blank" rel="noopener noreferrer">Moreno e colegas, 2022</a>. Quanto maior, mais fácil. A conta mede só o tamanho das frases e das palavras. Falta testar a página com moradores.</p></div>
+    </div>
+    <p class="obs">O céu do alto da página é um desenho do índice e não uma foto do momento. Alguns poluentes, como o ozônio, não aparecem no céu.</p>
+  </section>
+</div>
 </main>
 
 <footer><div class="largura">
   <img src="img/dvs-cisc.png" width="1700" height="194" alt="CISC, Diretoria de Vigilância em Saúde, SUS e Prefeitura de Porto Alegre">
-  <div><p><strong>Painel de Qualidade do Ar e Saúde de Porto Alegre</strong>, do CISC, Centro de Informação em Saúde e Clima. Veja também o <a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/">Painel de Sensação Térmica</a>.</p>
-  <p>Em emergência, ligue SAMU <strong>192</strong>, Defesa Civil <strong>199</strong> ou Bombeiros <strong>193</strong>.</p></div>
+  <!-- Lugar do logo do VIGIAR. Não encontramos um logo oficial, então o nome vai escrito. Se a equipe tiver o arquivo, coloque em img/ e troque o texto por ele. -->
+  <div><p><strong>Programa VIGIAR.</strong> Vigilância em saúde das populações expostas à poluição do ar.</p>
+  <p>Painel do CISC, Centro de Informação em Saúde e Clima. Veja também o <a href="https://ciscpoa.github.io/Painel_Sensacao_Termica_POA/">Painel de Sensação Térmica</a>.</p>
+  <p>Emergência, SAMU <a href="tel:192"><strong>192</strong></a>, Defesa Civil <a href="tel:199"><strong>199</strong></a>, Bombeiros <a href="tel:193"><strong>193</strong></a>.</p></div>
 </div></footer>
 <div id="dica" role="tooltip" hidden></div>
 <script id="congelado" type="application/json">null</script>
-<script src="app.js"></script>
+<script src="simples.js?v=20261229"></script>
+<script src="app.js?v=20261229"></script>
 </body>
 </html>

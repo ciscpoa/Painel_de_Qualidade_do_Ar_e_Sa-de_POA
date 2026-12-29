@@ -283,11 +283,11 @@ const PERFIL = {
     3: ["Ajuste as atividades ao ar livre e avalie adiar as de esforço intenso, como competições."],
     4: ["Passe as atividades para ambientes internos ou adie."],
     5: ["Suspenda as atividades ao ar livre que não forem essenciais.", "Avalie com a gestão a suspensão das aulas presenciais."] } } };
-let perfil = "todas", lugar = null, diaCartao = null;
+let perfil = "todas", lugar = null;
 /* A escolha fica só no aparelho de quem usa. Não vai para o endereço da página nem para nenhum servidor. */
 const GUARDA = "cisc-ar-escolha";
-try { const g = JSON.parse(localStorage.getItem(GUARDA)); if (g && PERFIL[g.perfil]) { perfil = g.perfil; lugar = Number.isInteger(g.lugar) ? g.lugar : null; } } catch (e) { /* navegador sem memória local */ }
-const lembra = () => { try { localStorage.setItem(GUARDA, JSON.stringify({ perfil, lugar })); } catch (e) { /* segue sem guardar */ } };
+try { const g = JSON.parse(localStorage.getItem(GUARDA)); if (g && PERFIL[g.perfil]) { perfil = g.perfil; bairro = typeof g.bairro === "string" ? g.bairro : null; letra = [1, 2].includes(g.letra) ? g.letra : 0; } } catch (e) { /* navegador sem memória local */ }
+const lembra = () => { try { localStorage.setItem(GUARDA, JSON.stringify({ perfil, bairro, letra })); } catch (e) { /* segue sem guardar */ } };
 /* "09h às 15h" vira "9h às 15h" */
 const janelaDe = q => (q.janela || "").replace(/\b0(?=\dh)/g, "");
 const calorDoDia = d => calor.dias.find(q => q.data === d) || null, calorHoje = () => calorDoDia(hojeISO());
@@ -314,32 +314,12 @@ function arDoDia(n, dia) {
   const D = previsao && previsao.dias[1], l = D ? D.todas : [], x = n == null ? D && D.pior : e && l.find(q => q.est.id === e.id), i = x ? x.iqar : n != null && l.length >= 3 ? Math.round(media(l.map(q => q.iqar))) : null;
   return i == null ? null : { i, f: categoria(i).n, txt: x ? `O maior do dia, previsto ${em(x.est)}.` : "O maior do dia, estimado pela média das estações." };
 }
-/* O calor vem primeiro a partir do nível 3, porque aí ele pesa mais que o ar. */
-function blocosDoDia(dia) {
-  const P = PERFIL[perfil], d = somaDias(hojeISO(), dia), q = calorDoDia(d), a = arDoDia(lugar, dia), forte = !!q && q.nivel >= 3, l = [];
-  if (q) {
-    const fim = q.janela && +(/(\d+)h$/.exec(q.janela) || [])[1], passou = dia === 0 && fim && +AGORA.slice(11, 13) >= fim, agora = dia === 0 && lugar != null && calorAgora() && calorReg.r[lugar];
-    const dicas = [...(q.publico || [])]; if (P.calor) dicas.sort((x, y) => P.calor.test(y) - P.calor.test(x));
-    l.push({ de: "calor", n: q.nivel, chip: `Calor nível ${q.nivel}`, txt: [typeof q.sensacao.max === "number" && `Sensação de até ${nf(q.sensacao.max)} °C`, forte && q.janela && (passou ? `o pior, das ${janelaDe(q)}, já passou` : `pior das ${janelaDe(q)}`)].filter(Boolean).join(", ") + "." + (agora ? ` Agora, ${nf(agora.u)} °C na região.` : ""), dicas: forte ? dicas : dicas.slice(0, 1) });
-  }
-  if (a) l.push({ de: "ar", n: a.f, chip: `${categoria(a.i).ar}, ${a.i}`, cor: categoria(a.i).n, txt: a.txt,
-    dicas: a.f === 1 && forte ? ["O ar não pede cuidado extra."] : (P.faz || CUID)[a.f] instanceof Array ? P.faz[a.f] : CUID[a.f][perfil === "todas" ? "geral" : "sens"].slice(0, forte ? 2 : 3) });
-  return forte ? l : l.reverse();
-}
-const diaDoCartao = () => diaCartao ?? (+AGORA.slice(11, 13) >= 20 ? 1 : 0);
-function montaHoje() {
-  const dia = diaDoCartao(), l = blocosDoDia(dia);
-  $$("#seg-hoje button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.dia === dia))); $("#sel-lugar").value = lugar ?? ""; $("#sel-perfil").value = perfil;
-  $("#hoje-blocos").replaceChildren(...l.map(b => el("div", { class: "bloco" }, el("p", { class: "bl-topo" }, el("span", { class: "chip f" + (b.cor || b.n) }, b.chip), el("span", {}, b.txt)), el("ul", {}, b.dicas.map(t => el("li", {}, t))))),
-    ...(l.some(b => b.de === "ar") ? [] : [el("p", { class: "ajuda" }, dia ? "Sem previsão do ar para amanhã." : "Sem leitura recente do ar.")]), ...(l.some(b => b.de === "calor") ? [] : [el("p", { class: "ajuda" }, "Sem previsão de calor para este dia.")]));
-}
-
 const H0 = 6, H1 = 21, SITUA = ["Bom", "Cuidado", "Evite"], COR_HORA = [1, 2, 4];
 const FATOR = { temporal: ["temporal", "do temporal"], chuva: ["chuva", "da chuva"], toró: ["chuva forte", "da chuva forte"], vento: ["vento", "do vento"], ventania: ["vento forte", "do vento forte"], calor: ["calor", "do calor"], frio: ["frio", "do frio"], sol: ["sol forte", "do sol forte"], ar: ["ar", "do ar"] };
 /* Junta calor, sol, chuva, vento e ar de uma hora. O pior deles decide. Os limites estão em "Sobre os dados". */
-function avaliaHora(t) {
+function avaliaHora(t, P = PERFIL[perfil]) {
   const h = calor.horas, i = h ? horasEntre(h.t0, t) : -1; if (i < 0 || h.s[i] == null) return null;
-  const P = PERFIL[perfil], q = [], poe = (f, v, a, b, forte = f) => { const n = v == null ? 0 : v >= b ? 2 : v >= a ? 1 : 0; if (n) q.push({ f: n === 2 ? forte : f, n }); }, s = h.s[i], ch = h.ch[i], rj = h.rj[i], uv = h.uv[i], ar = arNoLugar(lugar, t);
+  const q = [], poe = (f, v, a, b, forte = f) => { const n = v == null ? 0 : v >= b ? 2 : v >= a ? 1 : 0; if (n) q.push({ f: n === 2 ? forte : f, n }); }, s = h.s[i], ch = h.ch[i], rj = h.rj[i], uv = h.uv[i], ar = arNoLugar(lugar, t);
   if (ch >= .5 && rj >= 40) q.push({ f: "temporal", n: 2 }); else { poe("chuva", ch, .5, 10, "toró"); poe("vento", rj, 40, 60, "ventania"); }
   poe("calor", s, ...P.s); if (s < 0) q.push({ f: "frio", n: 1 }); poe("sol", uv, 6, 8); poe("ar", ar == null ? null : categoria(ar).n, ...P.ar);
   const n = Math.max(0, ...q.map(x => x.n)); return { n, soma: q.reduce((a, x) => a + x.n, 0), por: q.filter(x => x.n === n).map(x => x.f), s, ch, rj, uv, ar };
@@ -378,53 +358,14 @@ function montaHoras() {
     el("tbody", {}, tem.flatMap(({ n, l }) => l.filter(x => x.r).map(x => el("tr", {}, el("td", {}, `${nomeDoDia(n)}, ${x.h}h`), el("td", {}, el("span", { class: "chip f" + COR_HORA[x.r.n] }, curto(x))), el("td", { class: "n" }, `${nf(x.r.s)} °C`), el("td", { class: "n" }, x.r.uv == null ? "" : nf(x.r.uv)), el("td", { class: "n" }, x.r.ch == null ? "" : `${nf(x.r.ch, 1)} mm`), el("td", { class: "n" }, x.r.rj == null ? "" : `${nf(x.r.rj)} km/h`), el("td", { class: "n" }, x.r.ar == null ? "sem previsão" : String(x.r.ar))))))));
 }
 
-/* Texto e imagem com o resumo do dia, para mandar por mensagem. Seguem o lugar e o público escolhidos. */
-const ENDERECO = "https://ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Sa-de_POA/";
-function resumoDoDia() {
-  const dia = diaDoCartao(), d = somaDias(hojeISO(), dia), l = blocosDoDia(dia), reg = lugar == null ? null : MAPA.regioes.find(r => r.n === lugar);
-  /* No resumo de amanhã o dia vai pelo nome, porque a mensagem pode ser lida só no dia seguinte. */
-  return { dia, l, horas: dia ? respostaHoras([1]).map(h => ({ ...h, nome: semana(d) })) : respostaHoras(), titulo: "Ar e calor em Porto Alegre", quando: dia ? `Previsão para ${minus(semana(d))}, ${ddmma(d)}` : `${semana(d)}, ${ddmma(d)}, ${as(ULTIMA && horasEntre(ULTIMA, AGORA) <= HORAS_VELHA ? ULTIMA : AGORA)}`,
-    para: [reg && `Região ${reg.nome}`, perfil !== "todas" && PERFIL[perfil].nome].filter(Boolean).join(". ") };
-}
-function textoDoDia() {
-  const r = resumoDoDia();
-  return [`*${r.titulo}*`, r.quando, r.para, "", ...r.l.map(b => `*${b.chip}.* ${b.txt}`), "", r.horas.length && "*Melhor horário para sair*", ...r.horas.map(h => `${h.nome}, ${h.forte}${h.fim}.`), r.horas.length && "", "*O que fazer*", ...r.l.flatMap(b => b.dicas).map(t => `• ${t}`), "", `Dados preliminares. ${ENDERECO}`].filter(x => x !== 0).join("\n").replace(/\n{3,}/g, "\n\n");
-}
-const TINTAS = { 1: ["#dcfce7", "#14532d", "#15803d"], 2: ["#fef3b0", "#633a0c", "#facc15"], 3: ["#ffe6cf", "#8a2f0c", "#f97316"], 4: ["#fee2e2", "#8f1616", "#c81e1e"], 5: ["#f0e4ff", "#581c87", "#6b21a8"] };
-async function imagemDoDia() {
-  const r = resumoDoDia(), W = 1080, H = 1350, M = 60, c = el("canvas", { width: W, height: H }), g = c.getContext("2d"), T = '"IBM Plex Sans", system-ui, sans-serif', C = '"Public Sans", system-ui, sans-serif';
-  await Promise.all([`680 40px ${T}`, `700 40px ${C}`, `400 40px ${C}`].map(f => document.fonts.load(f, "Ação"))).catch(() => {});
-  const escreve = (t, x, y, fonte, cor) => { g.font = fonte; g.fillStyle = cor; g.fillText(t, x, y); }, caixa = (x, y, w, h, rr, cor) => { g.fillStyle = cor; g.beginPath(); g.roundRect(x, y, w, h, rr); g.fill(); };
-  const quebra = (t, w, fonte) => { g.font = fonte; const ls = []; let a = ""; t.split(" ").forEach(p => { const b = a ? a + " " + p : p; if (a && g.measureText(b).width > w) { ls.push(a); a = p; } else a = b; }); return a ? [...ls, a] : ls; };
-  g.fillStyle = "#eef4f5"; g.fillRect(0, 0, W, H);
-  const topo = r.para ? 236 : 200, gr = g.createLinearGradient(0, 0, W, topo); gr.addColorStop(0, "#082f3d"); gr.addColorStop(.5, "#0b3b4c"); gr.addColorStop(1, "#006d77"); g.fillStyle = gr; g.fillRect(0, 0, W, topo); g.fillStyle = "#e76f51"; g.fillRect(0, topo, W, 7);
-  const marca = $(".cabecalho .marca"); if (marca && marca.complete && marca.naturalWidth) g.drawImage(marca, M, (topo - 118) / 2, 116, 118);
-  escreve(r.titulo, M + 146, 96, `680 54px ${T}`, "#f4ffff"); escreve(r.quando, M + 146, 146, `400 33px ${C}`, "#d8eeee"); if (r.para) escreve(quebra(r.para, W - M * 2 - 146, `600 29px ${C}`)[0], M + 146, 192, `600 29px ${C}`, "#d8eeee");
-  let y = topo + 43; const lw = (W - M * 2 - 24 * (r.l.length - 1)) / Math.max(1, r.l.length), linhasT = r.l.map(b => quebra(b.txt, lw - 62, `400 27px ${C}`).slice(0, 4)), at = 108 + 35 * Math.max(1, ...linhasT.map(q => q.length));
-  r.l.forEach((b, i) => { const [f, t, k] = TINTAS[b.cor || b.n], x = M + i * (lw + 24); caixa(x, y, lw, at, 18, f); caixa(x, y, 12, at, [18, 0, 0, 18], k); escreve(b.chip, x + 36, y + 62, `680 ${r.l.length > 1 ? 45 : 54}px ${T}`, t); linhasT[i].forEach((s, n) => escreve(s, x + 36, y + 106 + n * 35, `400 27px ${C}`, t)); });
-  y += at + 30;
-  if (r.horas.length) {
-    const cab = y + 22; escreve("Melhor horário para sair", M, cab + 14, `680 37px ${T}`, "#0b3b4c"); y = cab + 34;
-    r.horas.forEach(h => {
-      const hs = horasDoDia(somaDias(hojeISO(), h.n)), x0 = M, w = (W - M * 2) / hs.length; g.font = `400 31px ${C}`; escreve(`${h.nome}, `, x0, y + 36, `400 31px ${C}`, "#17323c"); let x = x0 + g.measureText(`${h.nome}, `).width; escreve(h.forte, x, y + 36, `750 31px ${C}`, "#17323c"); x += g.measureText(h.forte).width; g.font = `400 31px ${C}`; escreve([h.fim, h.curto, ""].find(f => x + g.measureText(f + ".").width <= W - M || !f) + ".", x, y + 36, `400 31px ${C}`, "#17323c");
-      hs.forEach((q, i) => { g.fillStyle = q.r ? TINTAS[COR_HORA[q.r.n]][2] : "#d5e0e3"; g.fillRect(x0 + i * w, y + 52, w - 3, 35); });
-      y += 100;
-    });
-    Array.from({ length: H1 - H0 + 1 }, (_, i) => i).filter(i => i % 3 === 0).forEach(i => escreve(`${H0 + i}h`, M + i * (W - M * 2) / (H1 - H0 + 1), y + 14, `400 24px ${C}`, "#49646d"));
-    let x = M + 540; [["Bom", 1], ["Cuidado", 2], ["Evite", 4]].reverse().reduce((dir, [t, n]) => { g.font = `600 24px ${C}`; const w = g.measureText(t).width; x = dir - w; escreve(t, x, cab + 12, `600 24px ${C}`, "#49646d"); caixa(x - 34, cab - 8, 24, 20, 4, TINTAS[n][2]); return x - 58; }, W - M);
-    y += 34;
-  }
-  const dicas = r.l.flatMap(b => b.dicas), pe = H - 106; let tam = 36, ls; for (; tam > 23; tam--) { ls = dicas.map(t => quebra(t, W - M * 2 - 34, `400 ${tam}px ${C}`)); if (y + 58 + ls.reduce((a, q) => a + q.length * tam * 1.3 + 10, 0) <= pe - 8) break; }
-  escreve("O que fazer", M, y + 36, `680 37px ${T}`, "#0b3b4c"); y += 58;
-  ls.forEach(q => { g.fillStyle = "#e76f51"; g.beginPath(); g.arc(M + 9, y + tam * .72, 6.5, 0, 7); g.fill(); q.forEach(s => { escreve(s, M + 34, y + tam, `400 ${tam}px ${C}`, "#17323c"); y += tam * 1.3; }); y += 10; });
-  g.fillStyle = "#bdd0d3"; g.fillRect(M, pe, W - M * 2, 2); escreve("ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Sa-de_POA", M, pe + 42, `700 27px ${C}`, "#00666d"); escreve("Dados preliminares. CISC, Diretoria de Vigilância em Saúde de Porto Alegre.", M, pe + 78, `400 24px ${C}`, "#49646d");
-  return new Promise((ok, erro) => c.toBlob(b => b ? ok(b) : erro(new Error("sem imagem")), "image/png"));
-}
+/* O texto e a imagem para mandar por mensagem ficam em simples.js. */
+/* O endereço sai da própria página, para continuar certo se o repositório mudar de nome. Fora do ar, vale o oficial. */
+const ENDERECO = /\.github\.io$/.test(location.hostname) ? location.origin + location.pathname.replace(/[^/]*$/, "") : "https://ciscpoa.github.io/Painel_de_Qualidade_do_Ar_e_Saude_POA/";
 /* Enquanto trabalha, o botão mostra o que está acontecendo e depois volta ao nome dele. */
 async function comAviso(b, espera, feito, f) {
-  const rotulo = b.dataset.rotulo || (b.dataset.rotulo = b.textContent); b.disabled = true; b.textContent = espera;
-  try { b.textContent = await f() || feito; } catch (e) { b.textContent = e && e.name === "AbortError" ? rotulo : "Não deu certo, tente de novo"; if (!e || e.name !== "AbortError") console.warn(rotulo, e); }
-  setTimeout(() => { b.textContent = rotulo; b.disabled = false; }, 2800);
+  const t = b.querySelector("span") || b, rotulo = b.dataset.rotulo || (b.dataset.rotulo = t.textContent); b.disabled = true; t.textContent = espera;
+  try { t.textContent = await f() || feito; } catch (e) { t.textContent = e && e.name === "AbortError" ? rotulo : "Não deu certo, tente de novo"; if (!e || e.name !== "AbortError") console.warn(rotulo, e); }
+  setTimeout(() => { t.textContent = rotulo; b.disabled = false; }, 2800);
 }
 async function mandaImagem() {
   const bl = await imagemDoDia(), nome = `Ar_e_calor_POA_${hojeISO()}.png`, arq = new File([bl], nome, { type: "image/png" });
@@ -435,7 +376,7 @@ async function mandaImagem() {
 async function copiaTexto() {
   const t = textoDoDia(); try { await navigator.clipboard.writeText(t); } catch (e) { const x = el("textarea", { class: "vh" }); x.value = t; document.body.append(x); x.select(); const ok = document.execCommand("copy"); x.remove(); if (!ok) throw e; }
 }
-function mudaEscolha() { lembra(); [["o que fazer", montaHoje], ["melhor horário", montaHoras]].forEach(q => seguro(...q)); }
+function mudaEscolha() { lembra(); [["primeira página", montaSimples], ["melhor horário", montaHoras]].forEach(q => seguro(...q)); }
 
 /* ---------- 2. Próximos dias ---------- */
 const URL_AR = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-30.03&longitude=-51.23&hourly=pm2_5,pm10,ozone,nitrogen_dioxide,aerosol_optical_depth&timezone=America%2FSao_Paulo&past_days=5&forecast_days=5";
@@ -1039,13 +980,15 @@ async function guardaCopia() {
   const pega = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u); return r; };
   const embute = async u => { const bl = await (await pega(u)).blob(); return new Promise((ok, erro) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = erro; f.readAsDataURL(bl); }); };
   try {
-    let css = await (await pega("estilo.css")).text(), html = ORIGINAL; const js = await (await pega("app.js")).text();
-    for (const u of new Set([...css.matchAll(/url\("(fonts\/[^"]+)"\)/g)].map(m => m[1]))) css = css.split(u).join(await embute(u));
+    let html = ORIGINAL; const texto = async u => (await pega(u)).text(), poe = (de, para) => { html = html.replace(de, () => para); };
     for (const u of new Set([...html.matchAll(/(?:src|href)="(img\/[^"]+)"/g)].map(m => m[1]))) html = html.split(`"${u}"`).join(`"${await embute(u)}"`);
+    for (const [tag, u] of [...html.matchAll(/<link rel="stylesheet" href="([\w-]+\.css(?:\?v=\w+)?)">/g)]) {
+      let css = await texto(u); for (const f of new Set([...css.matchAll(/url\("(fonts\/[^"]+)"\)/g)].map(m => m[1]))) css = css.split(f).join(await embute(f));
+      poe(tag, `<style>\n${css}\n</style>`);
+    }
     const estado = JSON.stringify({ quando: q, ar: AR, mapa: MAPA, ano: ANO, sat: SAT, diario: DIARIO, valid: VALID, reg: REG, america: AM, previsao: brutoAr, calor, calorReg }).replace(/</g, "\\u003c");
-    html = html.replace(/<link rel="stylesheet" href="estilo\.css">/, () => `<style>\n${css}\n</style>`)
-      .replace(/(<script id="congelado" type="application\/json">)[\s\S]*?(<\/script>)/, (_, a, z) => a + estado + z)
-      .replace(/<script src="app\.js"><\/script>/, () => `<script>\n${js}\n<\/script>`);
+    html = html.replace(/(<script id="congelado" type="application\/json">)[\s\S]*?(<\/script>)/, (_, a, z) => a + estado + z);
+    for (const [tag, u] of [...html.matchAll(/<script src="([\w-]+\.js(?:\?v=\w+)?)"><\/script>/g)]) poe(tag, `<script>\n${await texto(u)}\n<\/script>`);
     const u = URL.createObjectURL(new Blob([html], { type: "text/html" })), a = el("a", { href: u, download: `Painel_Qualidade_do_Ar_POA_${q.slice(0, 10)}_${q.slice(11, 13)}h${q.slice(14, 16)}.html` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); b.textContent = "Cópia guardada";
   } catch (e) { console.warn("cópia", e); b.textContent = "Não deu certo, tente de novo"; }
@@ -1072,12 +1015,11 @@ function calculaPrevisao() {
 }
 function desenha() {
   if (!estDe(selecionada)) { selecionada = (porConf()[0] || EST[0]).id; regiao = estDe(selecionada).n ?? 16; }
-  [["manchete", montaManchete], ["satélite na manchete", montaLinhaSat], ["lista", montaLista], ["detalhe", montaDetalhe], ["mapa", montaMapa], ["cartão", montaCartao], ["o que fazer", montaHoje], ["melhor horário", montaHoras], ["regiões", montaTabRegioes], ["dias", montaDias], ["estado", montaEstado],
+  [["primeira página", montaSimples], ["manchete", montaManchete], ["satélite na manchete", montaLinhaSat], ["lista", montaLista], ["detalhe", montaDetalhe], ["mapa", montaMapa], ["cartão", montaCartao], ["melhor horário", montaHoras], ["regiões", montaTabRegioes], ["dias", montaDias], ["estado", montaEstado],
     ["gráfico", () => $("#caixa-graf").open || !previsao ? montaGrafico() : ($("#caixa-graf").hidden = false)], ["régua", montaRegua], ["limites", montaTabelaFaixas], ["cuidados", montaCuidados], ["satélite", montaSatelite], ["caminho do ar", montaCaminho], ["ventos", montaVentos], ["ano", montaAno], ["confiança", montaConfianca], ["prioridade", montaPrioridade], ["Fepam", montaFepam], ["resumos", montaResumos], ["fontes", montaFontes]].forEach(q => seguro(...q));
 }
 function preparaCampos() {
-  $("#sel-lugar").replaceChildren(el("option", { value: "" }, "Cidade toda"), ...[...MAPA.regioes].sort((a, b) => a.nome.localeCompare(b.nome)).map(r => el("option", { value: r.n }, r.nome))); if (!MAPA.regioes.some(r => r.n === lugar)) lugar = null;
-  $("#sel-perfil").replaceChildren(...Object.entries(PERFIL).map(([k, p]) => el("option", { value: k }, p.nome)));
+  preparaSimples();
   $("#sel-ano").replaceChildren(el("option", { value: "pior" }, "Pior estação de cada dia"), ...EST.map(e => el("option", { value: e.id }, e.nome))); $("#sel-ano").value = anoEst;
   $("#sel-est").replaceChildren(...EST.map(e => el("option", { value: e.id }, e.nome)));
   $("#seg-pol").replaceChildren(...Object.keys(GRAF).map(p => el("button", { type: "button", "data-pol": p, onclick: () => { poluente = p; montaGrafico(); } }, POL[p].nome)));
@@ -1102,7 +1044,7 @@ async function recarrega(forca) {
     if (bom(c) || bom(r) || bom(p)) desenha();
   } catch (e) {
     console.error("dados", e);
-    if (!AR) { const f = $("#falha"); f.hidden = false; f.replaceChildren(el("p", {}, el("strong", {}, "Não deu para carregar os dados."), " Confira a internet e tente de novo."), el("button", { type: "button", class: "btn-tabela", onclick: () => recarrega(true) }, "Tentar de novo")); $("#manchete").textContent = "Sem dados no momento"; }
+    if (!AR) { const f = $("#falha"); f.hidden = false; f.replaceChildren(el("p", {}, el("strong", {}, "Não deu para carregar os dados."), " Confira a internet e tente de novo."), el("button", { type: "button", class: "btn-tabela", onclick: () => recarrega(true) }, "Tentar de novo")); $("#manchete").textContent = $("#ceu-frase").textContent = "Sem dados no momento"; }
   } finally { carregando = false; }
 }
 function iniciaCopia() {
@@ -1110,11 +1052,8 @@ function iniciaCopia() {
   document.body.classList.remove("vazio"); recebeAr(CONGELADO.ar); calculaPrevisao(); preparaCampos(); desenha();
 }
 
-$$("#seg-hoje button").forEach(b => b.addEventListener("click", () => { diaCartao = +b.dataset.dia; montaHoje(); }));
-$("#sel-lugar").addEventListener("change", ev => { lugar = ev.target.value === "" ? null : +ev.target.value; mudaEscolha(); if (lugar != null) escolheRegiao(lugar); });
 $("#btn-imagem").addEventListener("click", ev => comAviso(ev.currentTarget, "Montando a imagem", "Imagem baixada", mandaImagem));
 $("#btn-texto").addEventListener("click", ev => comAviso(ev.currentTarget, "Copiando", "Texto copiado", copiaTexto));
-$("#sel-perfil").addEventListener("change", ev => { perfil = ev.target.value; mudaEscolha(); });
 $("#sel-ano").addEventListener("change", ev => { anoEst = ev.target.value; montaAno(); });
 $$("#seg-mapa button").forEach(b => b.addEventListener("click", () => { noMapa = b.dataset.mapa; montaMapa(); }));
 $$("#seg-sat button").forEach(b => b.addEventListener("click", () => { noSat = b.dataset.sat; montaSatMapa(); }));
@@ -1128,13 +1067,19 @@ $("#caixa-sat").addEventListener("toggle", ev => { if (ev.target.open) { montaSa
 $("#caixa-verif").addEventListener("toggle", ev => { if (ev.target.open) montaAnalise(); });
 $("#guardar").addEventListener("click", guardaCopia);
 $$(".dobra-btn").forEach(b => { b.dataset.abre = b.textContent; b.addEventListener("click", () => { const s = b.closest(".dobra"); abreDobra(s, !s.classList.contains("aberta")); }); });
-document.addEventListener("click", ev => { const a = ev.target.closest('a[href^="#"]'), t = a && document.getElementById(a.getAttribute("href").slice(1)); if (t) abreDobra(t.closest(".dobra"), true); });
+/* O link interno pode levar para a outra parte da página, que está escondida. Ela aparece antes de o navegador rolar até lá. */
+document.addEventListener("click", ev => {
+  const a = ev.target.closest('a[href^="#"]'), t = a && document.getElementById(a.getAttribute("href").slice(1)); if (!t) return;
+  mostraParte(parteDe(t)); if (t.tagName === "DETAILS") t.open = true; abreDobra(t.closest(".dobra"), true);
+  if (t.id === "inicio" || t.id === "tecnico") { ev.preventDefault(); history.pushState(null, "", "#" + t.id); scrollTo({ top: 0, behavior: "instant" }); }
+});
+ligaSimples(); mostraParte(parteDe(location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)))));
 let larg = $("main").clientWidth;
 new ResizeObserver(() => { const w = $("main").clientWidth; if (!AR || Math.abs(w - larg) < 2) { larg = AR ? larg : w; return; } larg = w; [montaSatelite, montaAno, montaConfianca].forEach(f => seguro("largura", f)); if (previsao && !emTabela && $("#caixa-graf").open) montaGrafico(); }).observe($("main"));
 if (CONGELADO) iniciaCopia();
 else {
   /* Quem chega por um endereço com #confianca, por exemplo, vai direto para aquela parte, que só tem lugar certo depois dos dados. */
-  recarrega().then(() => { const t = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (t && scrollY < 5) { abreDobra(t.closest(".dobra"), true); t.scrollIntoView({ behavior: "instant" }); } });
+  recarrega().then(() => { if (location.hash.length > 1 && scrollY < 5) peloEndereco(); });
   /* A página aberta se atualiza sozinha a cada 10 minutos, e também quando volta a ficar visível. */
   setInterval(() => { if (!document.hidden) recarrega(); }, 6e5);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - carregadoEm > 6e5) recarrega(); });
