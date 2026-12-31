@@ -4397,3 +4397,9 @@ hora,estacao,mp25,mp10,o3,no2,so2,co,iqar,fonte
 2026-12-31T13:00,rodoviaria,6,6,8,0,32,3,32,helper+smamus
 2026-12-31T13:00,saocarlos,5,4,12,1,7,1,12,helper
 2026-12-31T13:00,upa,3,3,12,1,2,1,12,helper+smamus
+2026-12-31T14:00,amrigs,4,4,11,0,5,0,11,helper+smamus
+2026-12-31T14:00,movel,,,6,0,13,1,13,helper+smamus
+2026-12-31T14:00,restinga,5,4,11,1,17,1,17,helper+smamus
+2026-12-31T14:00,rodoviaria,6,6,8,0,33,3,33,helper+smamus
+2026-12-31T14:00,saocarlos,5,4,12,1,7,1,12,helper+smamus
+2026-12-31T14:00,upa,3,3,11,0,2,1,11,helper+smamus
