@@ -1,0 +1,7 @@
+hora,estacao,mp25,mp10,o3,no2,so2,co,iqar,fonte
+2027-01-01T00:00,amrigs,9,8,9,2,8,1,9,smamus
+2027-01-01T00:00,movel,37,15,7,0,12,2,37,helper+smamus
+2027-01-01T00:00,restinga,11,8,11,2,50,2,50,helper+smamus
+2027-01-01T00:00,rodoviaria,11,11,10,1,30,2,30,helper+smamus
+2027-01-01T00:00,saocarlos,9,8,12,2,12,1,12,helper+smamus
+2027-01-01T00:00,upa,7,6,12,2,2,1,12,helper
