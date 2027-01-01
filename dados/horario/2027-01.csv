@@ -89,3 +89,9 @@ hora,estacao,mp25,mp10,o3,no2,so2,co,iqar,fonte
 2027-01-01T14:00,rodoviaria,12,13,10,0,21,2,21,helper
 2027-01-01T14:00,saocarlos,11,9,15,0,12,1,15,helper+smamus
 2027-01-01T14:00,upa,8,8,13,0,2,1,13,helper
+2027-01-01T15:00,amrigs,10,9,11,0,12,1,12,helper+smamus
+2027-01-01T15:00,movel,38,16,8,0,12,1,38,helper+smamus
+2027-01-01T15:00,restinga,12,8,12,1,67,1,67,helper
+2027-01-01T15:00,rodoviaria,12,13,10,0,20,2,20,helper
+2027-01-01T15:00,saocarlos,10,9,15,0,12,1,15,helper
+2027-01-01T15:00,upa,8,8,14,0,2,1,14,helper
